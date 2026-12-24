@@ -1,0 +1,21 @@
+{
+  "ativo": "WDO",
+  "minutos": 30,
+  "inicio": "2019-01-01",
+  "fim": "2026-12-21",
+  "primeiro_teste": 2022,
+  "min_operacoes": 100,
+  "execucao": "abertura",
+  "limites": [1],
+  "extras": [5, 10, 15],
+  "horas": [9, 10, 11, 12, 13, 14, 15, 16],
+  "stops": [12.5, 25],
+  "alvos": [25, 50, 75],
+  "estrategias": {
+    "fluxo_duplo": {"window": [10, 20, 40]},
+    "fluxo_mediana": {"window": [10, 20, 40]},
+    "fluxo_persistente": {"window": [10, 20, 40]},
+    "fluxo_recuo": {"window": [10, 20, 40]},
+    "fluxo_acordo": {"window": [10, 20, 40]}
+  }
+}

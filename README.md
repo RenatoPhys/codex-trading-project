@@ -1,6 +1,22 @@
 # Backtest por barras · WIN, WDO e BIT
 
-Pesquisa intradiária em Python. A estratégia decide ao fechar um candle e o motor executa na abertura seguinte. O projeto usa apenas horário e OHLC. Não conecta ao MT5 nem envia ordens.
+Pesquisa intradiária com horário e OHLC. A **fábrica de estratégias** testa WIN e WDO com sinais de 5 a 120 minutos e execução em barras de cinco minutos. Os comandos individuais continuam disponíveis para reproduzir o **Pattern RSI** original e o **Donchian** de posição líquida em WIN, WDO ou BIT. O projeto não conecta ao MT5 nem envia ordens.
+
+## Dados disponíveis
+
+Consulte o [catálogo de ativos e cobertura](ATIVOS.md) antes de definir o período de uma pesquisa. Na máquina com o acervo, a [aba Ativos](Painel.html#ativos) filtra por símbolo, fonte e tempo gráfico. Use `python -m barras.inventario` para conferir os candles Parquet sem executar estratégias.
+
+## Painel local
+
+Abra [Painel.html](Painel.html) na raiz do projeto para navegar pelas estratégias, carteiras e estudos. O HTML abre offline. Mantenha-o junto às pastas do projeto para que os atalhos de documentos e resultados funcionem.
+
+Use o seletor **WIN / WDO** no topo da visão geral. [Abrir WDO](Painel.html#wdo). Para atualizar o arquivo após alterar o acervo local, execute `python painel/gerar.py`. O gerador lê as rodadas dos CSVs de triagem de H14 a H26, o índice de estudos e os dados das carteiras de H11, H13 e H27. Não roda backtests. Novas rodadas precisam ser incorporadas à triagem e ao painel. O HTML contém dados privados de pesquisa e fica fora do Git.
+
+[Comparar WIN + WDO](Painel.html#diversificacao) abre a análise de contribuição à carteira. Escolha uma ou duas regras, compare custos e veja a queda máxima conjunta medida a cada cinco minutos. Os pares são retrospectivos e não representam alocações validadas.
+
+## Histórico de pesquisa
+
+Na máquina de pesquisa, consulte `historico/README.md` antes de repetir um teste. O índice reúne hipóteses, resultados, limitações e questões em aberto. Use `historico/modelo.md` para registrar um estudo novo. As pastas `historico/` e `resultados/` são locais e ficam fora do Git.
 
 ## Primeira execução
 
@@ -8,6 +24,90 @@ Na raiz da pasta, com Python 3.9 ou superior, instale as dependências se necess
 
 ```powershell
 python -m pip install -r requirements.txt
+python -m barras.fabrica planos/win_m5.json --listar
+python -m barras.fabrica planos/win_m5.json
+```
+
+## Fábrica de estratégias
+
+Comece pelo [guia de pesquisa e catálogo de sinais](planos/README.md). O primeiro comando da fábrica confere o plano sem abrir os dados. O segundo faz a seleção anual, testa os anos seguintes e grava uma pasta nova em `resultados/fabrica/`. Abra primeiro `resumo.csv` e depois `anual.csv` para conferir a regularidade e os parâmetros escolhidos.
+
+| Plano | Stop em pontos | Alvo em pontos | Configurações |
+|---|---|---|---:|
+| [WIN M5](planos/win_m5.json) | 200, 400 | 1.100, 1.500 | 588 |
+| [WIN M5 com alvos curtos](planos/win_m5_curto.json) | 100, 200 | 100, 200, 400 | 882 |
+| [WDO M5](planos/wdo_m5.json) | 7,5 e 15 | 25 e 45 | 588 |
+| [WDO M5 com alvos curtos](planos/wdo_m5_curto.json) | 4 e 7,5 | 6, 10 e 15 | 882 |
+| [WDO M5 na abertura](planos/wdo_m5_abertura.json) | 7,5, 15 e 25 | 15, 30 e 50 | 216 |
+| [WDO M5 com referência no WIN](planos/wdo_m5_intermercado.json) | 10, 20 e 30 | 20, 40 e 60 | 252 |
+| [WDO 10, 15, 30, 60 e 120 minutos](planos/wdo_tempos.json) | 12,5 e 25 | 25, 50 e 75 | 324 por tempo |
+| [WDO com filtros de viés horário](planos/wdo_fluxo.json) | 12,5 e 25 | 25, 50 e 75 | 90 por tempo |
+
+As grades longas e curtas de cada ativo usam os mesmos sinais com teto bruto de 1, de 5 e sem teto. Compras e vendas podem coexistir. As grades de abertura e intermercado em M5 admitem uma entrada por dia. O custo base é de R$ 2 por operação no WIN e de R$ 11 no WDO. Os resultados de estratégias, tetos e custos são alternativas e não devem ser somados.
+
+```powershell
+python -m barras.fabrica planos/win_m5_curto.json
+python -m barras WIN --estrategia pattern_rsi --salvar resultados/minha_execucao
+```
+
+O primeiro comando testa alvos curtos na abertura seguinte. O segundo reproduz a estratégia original no fechamento do sinal.
+
+## Pattern RSI do WIN
+
+A implementação em [pattern_rsi.py](barras/pattern_rsi.py) segue a curva `s1` da solução 6 em `grand_strategy_pattern.ipynb`, execução `In[40]`. O comando lê o acervo local de cinco minutos desde 01/01/2019 até a última data disponível. Para reproduzir um ano mantendo o histórico anterior no indicador, use, por exemplo, `--inicio 2025-01-01 --fim 2025-12-31`. O saldo e as operações começam no recorte solicitado.
+
+| Componente | Regra |
+|---|---|
+| Indicador | RSI de Wilder de 9 variações sobre todos os fechamentos, inclusive fora do horário de entrada. Continua entre pregões. Valores ausentes no aquecimento recebem zero, como no notebook. |
+| Horários | Sinais nos candles iniciados às 10h, 11h, 16h e 17h, até o das 17h45 inclusive. |
+| Compra | Fechamento maior que o anterior e RSI ≥ 65. |
+| Venda | Fechamento menor ou igual ao anterior e RSI ≤ 40. |
+| Entrada | Um contrato por sinal ao próprio fechamento. Compras e vendas podem coexistir. Não há limite de posições simultâneas. |
+| Stop | Perda de 400 pontos se o movimento adverso ultrapassar 400 pontos. O toque exato não dispara. |
+| Alvo | Ganho de 1.500 pontos se o movimento favorável atingir 1.505. A folga de 5 pontos é uma condição de execução. |
+| Saída | Verificação a partir do candle seguinte ao de entrada. Se a barra atingir os dois níveis, o stop prevalece e a operação é marcada como ambígua. O saldo de posições é encerrado no último fechamento disponível do dia. Essa última barra não abre novas operações. |
+| Custo | R$ 2 por operação completa, deduzidos integralmente na entrada. Nenhum débito adicional por slippage. |
+
+Os preços de entrada e saída são hipóteses do notebook. O OHLC não determina a ordem intrabar dos extremos nem garante execução no nível de stop em caso de salto de preço. Todos os dias disponíveis são mantidos, inclusive os incompletos. A simulação não preenche lacunas nem modela liquidez, margem ou impostos. Os R$ 5.000 iniciais servem como base do gráfico.
+
+O CSV de operações identifica os candles pelo horário de **abertura**. O motor apura cada saída individualmente e marca as posições abertas a mercado em cada fechamento. Assim, a curva não atribui um lucro futuro ao instante da entrada. O saldo final do dia reconcilia com a soma das operações. Para obter a frequência semanal do gráfico original, tome o último saldo diário de cada semana.
+
+## Numba e discovery
+
+O [cálculo com Numba](barras/_pattern_numba.py) compartilha a mesma lógica de execução entre os modos completo e rápido. A primeira chamada compila o código. As próximas podem usar o cache em disco. Para testar muitas combinações, execute a grade em um único processo.
+
+```powershell
+python -m barras WIN --estrategia pattern_rsi --rapido
+python -m barras WIN --estrategia pattern_rsi --grade grade_exemplo.json --salvar resultados/grade_01
+```
+
+- `--rapido` calcula o resumo da solução 6 com drawdown diário e de 5 minutos. Com `--salvar`, grava apenas o `resumo.json`.
+- `--grade` ativa o modo rápido para cada combinação e lê o Parquet uma vez. Grava `discovery.csv` na nova pasta ou envia o CSV à saída padrão. A [grade de exemplo](grade_exemplo.json) tem 32 combinações. Cada linha representa uma simulação independente. Com `--salvar`, a extensão `.part` identifica uma grade incompleta.
+- O JSON aceita listas de janelas de RSI (`window`), cortes (`lower`, `upper`), distâncias em pontos múltiplas de 5 (`stop`, `target`) e conjuntos de horários (`hours`, por exemplo `[[10,11],[16,17]]`). Campos omitidos usam a solução 6. O limite de 17h45, a folga de 5 pontos e o custo de R$ 2 continuam fixos.
+
+Para reutilizar os dados em uma busca própria, crie uma instância por histórico e por trabalhador. Ao variar somente stop ou alvo, a instância reutiliza os últimos sinais. Ao mudar apenas cortes ou horários, reaproveita o RSI. Para auditar uma configuração, use `run` com os mesmos parâmetros.
+
+```python
+from datetime import date
+from barras.dados import DATABASE, load_bars
+from barras.pattern_rsi import Params, PatternRSI, reports
+
+bars = load_bars(DATABASE / "WIN@N_t5.parquet", date(2019, 1, 1))
+engine = PatternRSI(bars)
+for stop in (300, 400, 500):
+    print(stop, engine.metrics(Params(stop=stop)))
+
+result = engine.run(Params(stop=400))
+daily, annual = reports(result)
+```
+
+O modo rápido evita construir o livro de operações e as curvas. Os drawdowns e o pico de posições são atualizados durante a simulação. A grade não classifica nem promove estratégias automaticamente.
+
+## Donchian e exemplo sintético
+
+Para conferir a instalação sem o acervo local, use o exemplo de Donchian.
+
+```powershell
 python -m barras WIN --arquivo exemplo.csv --janela 2 --zeragem 09:30 --taxa 0.50 --slippage 1
 ```
 
@@ -24,7 +124,7 @@ Resultado esperado de **−R$ 3** com drawdown máximo de **R$ 23**. O fechament
 
 ```powershell
 python -m barras WIN --inicio 2026-09-01 --fim 2026-09-30 --taxa 0.50 --slippage 1 --salvar resultados/meu_win
-python -m barras WDO --inicio 2026-09-01 --fim 2026-09-30 --estrategia rsi --taxa 0.50 --slippage 1
+python -m barras WDO --inicio 2026-09-01 --fim 2026-09-30 --estrategia donchian --taxa 0.50 --slippage 1
 python -m barras --help
 ```
 
@@ -35,25 +135,20 @@ No acervo local, WIN e WDO têm um horário duplicado em 03/09/2018 às 09:00. O
 - Colunas obrigatórias em letras minúsculas são `time,open,high,low,close`. Use ponto decimal e um ativo por arquivo.
 - `time` marca a **abertura**. Use data e hora ISO como no exemplo. Horários sem fuso são locais de São Paulo. Horários com fuso são convertidos antes do corte por datas, que inclui os dois extremos.
 - O leitor ordena as barras. Duplicatas no período, OHLC inválido, preços fora do passo ou horários incompatíveis com a grade interrompem o teste.
-- Por padrão, cada dia presente precisa das aberturas de 09:00 a 17:00, inclusive. São 97 linhas para barras de cinco minutos. Ajuste com `--abertura`, `--zeragem` e `--minutos`. Os horários definem a janela de pesquisa.
-- `--pular-incompletos` exclui todo dia com barras faltantes e registra datas e contagens. Essa seleção pode enviesar os resultados. O motor não consulta calendário da bolsa, portanto não detecta pregões totalmente ausentes.
+- No Donchian, cada dia presente precisa das aberturas de 09:00 a 17:00, inclusive. São 97 linhas para barras de cinco minutos. Ajuste com `--abertura`, `--zeragem` e `--minutos`.
+- Apenas no Donchian, `--pular-incompletos` exclui todo dia com barras faltantes e registra datas e contagens. Essa seleção pode enviesar os resultados. Nenhuma estratégia consulta calendário da bolsa para detectar pregões totalmente ausentes.
 
-## Sinais e execução
+## Regras do Donchian
 
-| Estratégia | Regra ao fechar a barra | Saída |
-|---|---|---|
-| `donchian` | Compra acima da maior máxima das 20 barras anteriores. Vende abaixo da menor mínima. Toque exato não rompe. | Reverte no rompimento oposto. |
-| `rsi` | RSI de Wilder de 14 variações. Compra em alta com RSI acima de 70. Vende em queda com RSI abaixo de 30. | Sai da compra em 50 ou menos e da venda em 50 ou mais. Um sinal oposto reverte a posição. |
-
-Use `--janela` para alterar o período. Os indicadores recomeçam a cada dia. O RSI começa com médias simples dos ganhos e perdas das primeiras N variações. Com ambos iguais a zero, vale 50.
+Compra se o fechamento superar a maior máxima das 20 barras anteriores. Vende abaixo da menor mínima. O toque exato não rompe. Reverte no rompimento oposto. Use `--janela` para alterar o período. O indicador recomeça a cada dia.
 
 O motor começa zerado. A posição anterior recebe toda a variação até a próxima abertura, inclusive o salto entre candles. Uma reversão paga uma saída e uma entrada. Às 17:00 a zeragem programada prevalece sobre qualquer sinal. Com barras de cinco minutos, a última decisão útil usa a barra iniciada às 16:50 e executa às 16:55.
 
-O preço de abertura é uma hipótese de execução. Latência, fila, liquidez, margem, impostos e o caminho dentro da barra ficam fora da simulação. As estratégias evitam stops e alvos intrabar porque o OHLC não revela qual preço ocorreu primeiro. As séries contínuas `@N` vêm prontas da fonte. Confira ajustes e rolagens antes de extrapolar resultados para um contrato negociável.
+O preço de abertura é uma hipótese de execução. As séries contínuas `@N` vêm prontas da fonte. Confira ajustes e rolagens antes de extrapolar resultados para um contrato negociável.
 
 ## Custos e resultados
 
-`--taxa` em reais e `--slippage` em passos mínimos inteiros são obrigatórios, **por contrato e por lado**. Os valores dos exemplos são hipóteses. Um passo é a menor variação de cotação, sem necessidade de histórico negócio a negócio. O motor usa centavos inteiros e quantidade fixa de contratos (`--contratos`, padrão 1).
+No Donchian, `--taxa` em reais e `--slippage` em passos mínimos inteiros são obrigatórios, **por contrato e por lado**. Os valores dos exemplos são hipóteses. O motor usa centavos inteiros e quantidade fixa de contratos (`--contratos`, padrão 1).
 
 | Contrato | R$ por ponto | Passo | R$ por passo |
 |---|---:|---:|---:|
@@ -67,14 +162,14 @@ Use `--salvar resultados/nome_novo` para gravar uma execução sem sobrescrever 
 | Arquivo | Conteúdo |
 |---|---|
 | `resumo.json` | Parâmetros, período observado, contagem de sessões e operações, bruto, taxas, slippage, líquido, drawdown e exclusões. |
-| `operacoes.csv` | Uma linha por operação encerrada. Lado +1 comprado ou −1 vendido. Preços de abertura originais e custos separados. |
-| `curva.csv` | A cada abertura, quantidade assinada após ordens, resultado líquido acumulado e drawdown em reais. O pico inicial é zero. Perdas intrabar podem ser maiores. |
+| `operacoes.csv` | Uma linha por operação encerrada. Lado +1 comprado ou −1 vendido. O Pattern RSI também identifica o motivo de saída e a ambiguidade. |
+| `curva.csv` | Posição líquida, resultado acumulado e drawdown em reais por barra. Marcações na abertura para Donchian e no fechamento para Pattern RSI. Neste último, `abertas` conta posições brutas e `posicao` é o saldo assinado. |
+| `curva_diaria.csv` | No Pattern RSI, saldo no fim de cada dia, lucro diário, acumulado do ano, drawdown contínuo diário, pico simultâneo e operações. |
+| `anual.csv` | No Pattern RSI, lucro, operações, pico simultâneo, pregões e drawdowns pelo fechamento diário e de cinco minutos. Cada ano reinicia o pico. O resumo geral mantém o pico contínuo. |
 
-## Criar outra estratégia
+## Testes
 
-Implemente uma função em [estrategias.py](barras/estrategias.py). Ela recebe as barras com decisão útil de **uma sessão** e devolve uma `pd.Series` com o mesmo índice. Cada valor indica a posição desejada ao fechar a barra, em −1, 0 ou +1. Não desloque a saída da função. O [motor](barras/motor.py) já desloca a execução.
-
-Cadastre a função e a janela padrão em `STRATEGIES` no [comando](barras/__main__.py). Inclua o teste de truncamento de [test_estrategias.py](tests/test_estrategias.py). Remover barras futuras deve preservar todos os sinais anteriores.
+Os testes sintéticos cobrem as regras de sinal e execução sem depender dos dados de mercado locais.
 
 ```powershell
 python -m pip install pytest

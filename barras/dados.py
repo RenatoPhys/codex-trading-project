@@ -44,8 +44,7 @@ def load_bars(path: Path, start: Optional[date] = None, end: Optional[date] = No
     return data[OHLC].sort_index()
 
 
-def prepare_sessions(bars, minutes, opening, flatten, step, skip_incomplete):
-    """Exige todas as aberturas da primeira barra até a barra da zeragem, inclusive."""
+def validate_index(bars):
     if bars.empty:
         raise ValueError("Sem barras no período solicitado.")
     if not isinstance(bars.index, pd.DatetimeIndex) or bars.index.tz or bars.index.hasnans:
@@ -57,15 +56,10 @@ def prepare_sessions(bars, minutes, opening, flatten, step, skip_incomplete):
         raise ValueError("Horários fora de ordem.")
     if not set(OHLC).issubset(bars.columns):
         raise ValueError("Faltam colunas de preço (open, high, low, close).")
-    if not isinstance(minutes, int) or minutes < 1:
-        raise ValueError("A duração da barra deve ser um número inteiro positivo de minutos.")
-    first, last = time.fromisoformat(opening), time.fromisoformat(flatten)
-    grid = pd.date_range(f"2000-01-01 {first}", f"2000-01-01 {last}", freq=f"{minutes}min")
-    if len(grid) < 3 or grid[-1].time() != last:
-        raise ValueError("Horários incompatíveis com a duração das barras ou sessão muito curta.")
 
-    days = bars.index.normalize().unique()
-    bars = bars.between_time(first, last)[OHLC].astype(float)
+
+def validate_prices(bars, step):
+    bars = bars[OHLC].astype(float)
     values = bars.to_numpy()
     open_price, high, low, close = values.T
     valid = np.isfinite(values).all(axis=1) & (values > 0).all(axis=1)
@@ -74,6 +68,21 @@ def prepare_sessions(bars, minutes, opening, flatten, step, skip_incomplete):
         raise ValueError(f"OHLC inválido em {bars.index[~valid][0]}.")
     if (values % step != 0).any():
         raise ValueError(f"Preço fora do passo de {step} do ativo. Confira a série e os ajustes.")
+    return bars
+
+
+def prepare_sessions(bars, minutes, opening, flatten, step, skip_incomplete):
+    """Exige todas as aberturas da primeira barra até a barra da zeragem, inclusive."""
+    validate_index(bars)
+    if type(minutes) is not int or minutes < 1:
+        raise ValueError("A duração da barra deve ser um número inteiro positivo de minutos.")
+    first, last = time.fromisoformat(opening), time.fromisoformat(flatten)
+    grid = pd.date_range(f"2000-01-01 {first}", f"2000-01-01 {last}", freq=f"{minutes}min")
+    if len(grid) < 3 or grid[-1].time() != last:
+        raise ValueError("Horários incompatíveis com a duração das barras ou sessão muito curta.")
+
+    days = bars.index.normalize().unique()
+    bars = validate_prices(bars.between_time(first, last), step)
 
     # Horários deslocados ou barras extras indicam série/timeframe incompatível.
     offsets = bars.index - bars.index.normalize()

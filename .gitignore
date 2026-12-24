@@ -1,4 +1,7 @@
 /projeto_anterior.zip
+/Painel.html
+/Painel.html.part
+/historico/
 /resultados/
 /results/
 /dados/
@@ -7,6 +10,10 @@
 !/exemplo.csv
 resumo.json
 *.parquet
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
 *.log
 .env
 .env.*

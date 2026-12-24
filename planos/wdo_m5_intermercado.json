@@ -1,0 +1,22 @@
+{
+  "ativo": "WDO",
+  "inicio": "2019-01-01",
+  "fim": "2026-12-21",
+  "primeiro_teste": 2022,
+  "min_operacoes": 100,
+  "execucao": "abertura",
+  "limites": [1],
+  "extras": [5, 10, 15],
+  "horas": [9, 10, 12],
+  "stops": [10, 20, 30],
+  "alvos": [20, 40, 60],
+  "estrategias": {
+    "lider_win": {"window": [6, 12, 24, 48]},
+    "confirma_par": {"window": [6, 12, 24, 48]},
+    "reverte_par": {"window": [6, 12, 24, 48]},
+    "diverge_par": {"window": [6, 12, 24, 48]},
+    "segue_par": {"window": [6, 12, 24, 48]},
+    "controle_compra": {"window": [6, 12, 24, 48]},
+    "controle_venda": {"window": [6, 12, 24, 48]}
+  }
+}

@@ -36,3 +36,22 @@ def test_csv_example_and_no_overwrite(tmp_path):
     with pytest.raises(SystemExit) as error:
         main(args)
     assert error.value.code == 2
+
+
+def test_pattern_exports_and_fixed_rules(tmp_path):
+    example = Path(__file__).resolve().parents[1] / "exemplo.csv"
+    output = tmp_path / "pattern"
+    args = ["WIN", "--arquivo", str(example), "--estrategia", "pattern_rsi"]
+    main(args + ["--salvar", str(output)])
+    report = json.loads((output / "resumo.json").read_text(encoding="utf-8"))
+    assert report["parametros"]["janela"] == 9
+    assert report["resultado"]["capital_final"] == 5000
+    assert pd.read_csv(output / "anual.csv").operacoes.tolist() == [0]
+    assert pd.read_csv(output / "curva_diaria.csv").capital.tolist() == [5000]
+    fast = tmp_path / "rapido"
+    main(args + ["--rapido", "--salvar", str(fast)])
+    assert [f.name for f in fast.iterdir()] == ["resumo.json"]
+    assert json.loads((fast / "resumo.json").read_text(encoding="utf-8")) == report
+    for bad in [["WDO", *args[1:]], [*args, "--minutos", "10"], [*args, "--taxa", "1"]]:
+        with pytest.raises(SystemExit):
+            main(bad)

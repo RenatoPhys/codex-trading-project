@@ -1,0 +1,33 @@
+{
+  "ativo": "WDO",
+  "inicio": "2019-01-01",
+  "fim": "2026-12-21",
+  "primeiro_teste": 2022,
+  "min_operacoes": 150,
+  "execucao": "abertura",
+  "limites": [1],
+  "extras": [5, 10, 15],
+  "horas": [9, 10, 11, 12, 13, 14, 15, 16],
+  "stops": [7.5, 15, 25],
+  "alvos": [15, 30, 50],
+  "estrategias": {
+    "forca_abertura": {
+      "window": [3, 6, 12, 24]
+    },
+    "exaustao_abertura": {
+      "window": [3, 6, 12, 24]
+    },
+    "continua_gap": {
+      "window": [3, 6, 12, 24]
+    },
+    "corrige_gap": {
+      "window": [3, 6, 12, 24]
+    },
+    "primeiro_rompimento": {
+      "window": [3, 6, 12, 24]
+    },
+    "falha_faixa": {
+      "window": [3, 6, 12, 24]
+    }
+  }
+}

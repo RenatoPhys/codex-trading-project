@@ -1,0 +1,29 @@
+{
+  "inicio": "2019-01-01",
+  "fim": "2026-12-21",
+  "primeiro_teste": 2022,
+  "min_operacoes": 200,
+  "execucao": "abertura",
+  "limites": [1, 5, null],
+  "extras": [2, 4, 6],
+  "horas": [10, 11, 16, 17],
+  "stops": [100, 200],
+  "alvos": [100, 200, 400],
+  "estrategias": {
+    "pattern_rsi": {"window": [9, 11], "lower": [34, 40], "upper": [65]},
+    "rompimento": {"window": [10, 20, 40]},
+    "reversao": {"window": [10, 20, 40], "z": [1.5, 2.0]},
+    "cruzamento": {"window": [5, 10, 20]},
+    "pullback": {"window": [5, 10, 20]},
+    "impulso": {"window": [5, 10, 20]},
+    "rsi_retorno": {"window": [5, 9, 14]},
+    "sequencia": {"window": [3, 4, 5]},
+    "falso_rompimento": {"window": [5, 10, 20]},
+    "engolfo": {"window": [5, 10, 20]},
+    "rejeicao": {"window": [5, 10, 20]},
+    "compressao": {"window": [4, 7, 12]},
+    "faixa_abertura": {"window": [6, 12, 24]},
+    "canal_diario": {"window": [1, 2, 5]},
+    "gap": {"min_gap": [100, 200, 400]}
+  }
+}
