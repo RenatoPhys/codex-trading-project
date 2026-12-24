@@ -45,7 +45,8 @@ acc=a=>{let t=0;return a.map(v=>t+=v)},
 drops=curve=>{let peak=0;return curve.map(v=>v-(peak=Math.max(v,peak)))};
 const tones=["#01886f","#5867dc","#d98c26","#c45b92","#3888c0"];
 const pages={inicio:["Visão geral","home"],estrategias:["Estratégias","sliders"],carteira:["Carteira","wallet"],
-  ...(data.mix?{diversificacao:["WIN + WDO","chart"]}:{}),historico:["Histórico","book"],
+  ...(data.mix?{diversificacao:["WIN + WDO","chart"]}:{}),
+  ...(data.h39?{h39:["Impulso H24","sliders"]}:{}),historico:["Histórico","book"],
   ...(data.ativos.length?{ativos:["Ativos","data"]}:{}),arquivos:["Arquivos","folder"]};
 const mix={a:"H22/segue_fluxo",b:"H24/impulso",cost:"11",view:"saldo"};
 const s={page:"inicio",run:0,limit:"5",cost:2,status:"todas",query:"",sort:"liquido",desc:true,
@@ -203,6 +204,7 @@ function tablePanel(){
 function strategyView(){
   const selected=rows().filter(r=>stats(r).ativos),active=rows().filter(r=>stats(r).operados);
   return head(s.page==="inicio"?totalInfo():`${run().id} · ${int(run().configuracoes)} configurações · ${int(data.datas.length)} pregões de teste`,filters())+
+  (data.h39&&run().id==="H24"?`<div class="focuslink">${btn("Comparar o impulso com os filtros de concentração · H39 "+icon("arrow",16),"study:H39","textbtn")}</div>`:"")+
   (s.page==="inicio"?`<div class="duo">${compare()}${triage()}</div>`:
   metrics([["Com seleção",selected.length+" de "+rows().length],["Com operações",active.length+" de "+rows().length],["Líquido positivo",active.filter(r=>stats(r).liquido>0).length],["Sem seleção",rows().length-selected.length]]))+tablePanel();
 }
@@ -339,13 +341,65 @@ function showInventory(){
     <td>${r.linhas?int(r.linhas)+" linhas":int(r.particoes)+" partições"}</td></tr>`).join("")}</tbody></table></div>
     <div class="tfooter">Candles Parquet verificados por amostragem. Os extremos não garantem continuidade. Fontes sobrepostas e cópias não devem ser somadas.</div></section>`:empty("Nenhuma série para esses filtros.");
 }
+// A comparação da H39 conserva os preços de execução e os parâmetros da H24.
+const impulse={cost:data.h39?.estresse,view:"saldo",metric:"liquido"};
+const impulseNames=["H24 original","K > 0,30 · 60 min","K > 0,30 · 120 min"];
+const impulseColors=["#426080","#00836b","#b86912"];
+function impulseView(){
+  const {resumo}=data.h39.custos[impulse.cost], total=resumo.Total;
+  const diff=v=>(v>0?"+":"")+int(v);
+  const graphDD=impulse.view==="dd", field=impulse.metric;
+  const title=graphDD?"Drawdown diário":"Lucro acumulado";
+  const compare=([ref,...alt])=>`<td>${int(ref[field])}</td>${alt.map(r=>{
+    const d=r[field]-ref[field];
+    return `<td>${int(r[field])}</td><td class="${field==="operacoes"?"muted":color(field==="dd"?-d:d)}">${diff(d)}</td>`;
+  }).join("")}`;
+  const costs=Object.keys(data.h39.custos).map(c=>[c,money(+c)+(c===data.h39.estresse?" · estresse":"")]);
+  const years=Object.entries(resumo).map(([year,items])=>
+    `<tr class="${year==="Total"?"sumrow":""}"><td>${year}</td>${compare(items)}</tr>`).join("");
+  return head("H39 · Impulso da H24 com filtro de concentração no WDO",
+    opts("Custo por operação","impulseCost",costs,impulse.cost))+
+    `<section class="panel comparison impulse">
+      <div class="line"><h2>${title}</h2>${tabs([["saldo","Resultado"],["dd","Drawdown"]],impulse.view,"impulseView")}</div>
+      <div class="legend">${total.map((r,i)=>`<div class="legenditem">
+        <span>${dot(impulseColors[i])}${impulseNames[i]}</span><strong>${money(r.liquido)}</strong>
+        <small>${int(r.operacoes)} operações · DD M5 ${money(r.dd)}</small>
+        <small class="${color(r.delta)}">${i?diff(r.delta)+" reais frente à original":"Referência sem filtro"}</small>
+      </div>`).join("")}</div>
+      <div id="impulsePlot" class="plot"></div>
+      <div class="caption"><span>${int(data.datas.length)} pregões · ${graphDD?"Queda desde o pico nos fechamentos diários":"Líquido acumulado no fim de cada pregão"}</span>
+      ${btn(icon("book",15)+"Estudo H39","read:H39","textbtn")}</div>
+    </section>
+    <section class="panel pad impulse">
+      <div class="line"><h2>Comparação anual</h2>
+        ${opts("Métrica","impulseMetric",[["liquido","Líquido"],["bruto","Bruto"],["dd","Drawdown M5"],["operacoes","Operações"]],field)}</div>
+      <div class="scroll"><table>
+        <thead><tr><th>Ano</th><th>Original</th><th>60 min</th><th>Δ 60 min</th><th>120 min</th><th>Δ 120 min</th></tr></thead>
+        <tbody>${years}</tbody>
+      </table></div>
+      <div class="sub">Δ indica a diferença frente à H24 original. ${field==="dd"?"O drawdown anual recomeça em janeiro. O total considera a curva contínua.":field==="operacoes"?"A comparação considera uma vaga por vez.":"Valores em reais."}</div>
+      ${note("Cada filtro exige K acima de 30% na sua janela até o fechamento do sinal. O lado do impulso permanece igual. A avaliação é retrospectiva e inclui a lacuna de 13/03/2026. Consulte a H39 para ver o efeito dessa data e os limites estatísticos.")}
+      <div class="controls">${btn("Regra original · H24","read:H24","textbtn")}${data.estudos.some(e=>e.id==="H38")?btn("Filtro K ≤ 0,30 · H38","read:H38","textbtn"):""}
+      ${link(data.h39.pasta+"/resumo.csv","Resumo CSV")}${link(data.h39.pasta+"/operacoes.csv","Operações CSV")}</div>
+    </section>`;
+}
 function studies(){
   const matches=data.estudos.filter(o=>clean([o.id,o.pergunta,o.resultado].join(" ")).includes(clean(s.search.trim()))).reverse();
-  $("studies").innerHTML=matches.map(o=>`<article><span class="code">${o.id}</span><div><h3>${esc(o.pergunta)}</h3><p>${esc(o.resultado)}</p><div class="controls">${btn(icon("book",15)+"Ler estudo","read:"+o.id,"textbtn")}${(["H13","H11","H27"].includes(o.id)||data.rodadas.some(r=>r.id===o.id))?btn("Ver no painel "+icon("arrow",15),"study:"+o.id,"textbtn"):""}</div></div></article>`).join("")||empty("Nenhum estudo encontrado.");
+  $("studies").innerHTML=matches.map(o=>{
+    const internal=["H13","H11","H27"].includes(o.id)||data.rodadas.some(r=>r.id===o.id)||(o.id==="H39"&&data.h39);
+    const open=internal?btn("Ver no painel "+icon("arrow",15),"study:"+o.id,"textbtn"):o.painel?link(o.painel,"Comparar no painel"):"";
+    return `<article><span class="code">${o.id}</span><div><h3>${esc(o.pergunta)}</h3><p>${esc(o.resultado)}</p><div class="controls">${btn(icon("book",15)+"Ler estudo","read:"+o.id,"textbtn")}${open}</div></div></article>`;
+  }).join("")||empty("Nenhum estudo encontrado.");
 }
 function files(){
   const group=(title,items)=>`<section class="panel pad files"><h2>${title}</h2>${items.map(([name,url])=>link(url,icon("file",17)+`<span>${name}</span><small>${url.split(".").at(-1).toUpperCase()}</small>`)).join("")}</section>`;
-  return head("Dados, relatórios e documentação deste projeto")+`<div class="resources">${data.rodadas.map((r,i)=>group(r.id+" · "+r.ativo+" · "+tier(i),[["Resumo","resumo.csv"],["Ano a ano","anual.csv"],["Curva diária","diario.csv"],["Operações","operacoes.csv"],["Grade de treino","treino.csv"],["Plano executado","plano.json"],["Origem dos dados","origem.json"]].map(([n,f])=>[n,r.pasta+"/"+f]))).join("")}
+  const recent=data.estudos.filter(o=>o.painel).reverse().map(o=>[o.id+" · "+o.pergunta,o.painel]);
+  if(data.h39)for(const [nome,arq] of [["Anos e custos","resumo"],["Curvas diárias","diario"],["Operações","operacoes"],["Diagnóstico","diagnostico"]]){
+    recent.push(["H39 · "+nome,data.h39.pasta+"/"+arq+".csv"]);
+  }
+  return head("Dados, relatórios e documentação deste projeto")+`<div class="resources">
+  ${recent.length?group("Concentração no WDO",recent):""}
+  ${data.rodadas.map((r,i)=>group(r.id+" · "+r.ativo+" · "+tier(i),[["Resumo","resumo.csv"],["Ano a ano","anual.csv"],["Curva diária","diario.csv"],["Operações","operacoes.csv"],["Grade de treino","treino.csv"],["Plano executado","plano.json"],["Origem dos dados","origem.json"]].map(([n,f])=>[n,r.pasta+"/"+f]))).join("")}
   ${data.mix?group("Diversificação · H20 a H27",[
     ["Estudo dos tempos gráficos","tempos.md"],["Triagem dos cinco tempos","evidencias/triagem_tempos.csv"],
     ["Triagem do viés horário","evidencias/triagem_fluxo.csv"],["WIN de referência","evidencias/base_win.csv"],
@@ -364,6 +418,13 @@ function files(){
   ${group("Pesquisa e método",[["Relatório da fábrica","historico/2026-12-23/fabrica.md"],["Triagem WIN · 90 cenários","historico/2026-12-23/evidencias/triagem.csv"],["Triagem WDO · 103 cenários","historico/2026-12-23/evidencias/triagem_wdo.csv"],["Pesquisa WDO","historico/2026-12-23/wdo.md"],["Histórico de hipóteses","historico/README.md"],["Catálogo de sinais","planos/README.md"],["Guia do projeto","README.md"]])}</div>`;
 }
 function charts(){
+  if($("impulsePlot")){
+    const {series}=data.h39.custos[impulse.cost];
+    graph("impulsePlot",data.datas,series.map((values,i)=>{
+      const v=acc(values);
+      return {name:esc(impulseNames[i]),col:impulseColors[i],v:impulse.view==="dd"?drops(v):v};
+    }));
+  }
   if($("mixplot")){
     const {m,combined}=mixData(),values=a=>mix.view==="dd"?drops(acc(a)):acc(a);
     graph("mixplot",data.datas,[{name:"WIN + WDO",v:values(combined)},{name:"WIN",v:values(m.win)}]);
@@ -379,7 +440,12 @@ function render(){
   $("assets").innerHTML=editable?tabs([["WIN","WIN"],["WDO","WDO"]],run().ativo,"asset"):`<b>${s.page==="carteira"?"WIN":"WIN + WDO"}</b>`;
   $("menu").innerHTML=Object.entries(pages).map(([k,[name,ic]],i)=>`${i===0?"<small>Pesquisa</small>":k==="historico"?"<small>Biblioteca</small>":""}<a href="#${k}" ${s.page===k?'aria-current="page"':""}>${icon(ic,19)}${name}${k==="estrategias"?`<b>${rows().length}</b>`:""}</a>`).join("");
   $("periodo").textContent=editable||s.page==="diversificacao"?"03 jan 2022 – 21 dez 2026":"02 jan 2019 – 21 dez 2026";
-  $("screen").innerHTML=s.page==="ativos"?inventory():s.page==="diversificacao"?diversification():s.page==="historico"?head(`${data.estudos.length} estudos · Mais recentes primeiro`,search("histsearch","Buscar no histórico",s.search))+'<section class="panel" id="studies"></section>':s.page==="arquivos"?files():s.page==="carteira"?portfolio():strategyView();
+  if(s.page==="h39"){
+    $("assets").innerHTML="<b>WDO</b>";
+    $("frame").textContent="Sinal 120 min · Execução 5 min";
+    $("periodo").textContent="03 jan 2022 – 21 dez 2026";
+  }
+  $("screen").innerHTML=s.page==="h39"?impulseView():s.page==="ativos"?inventory():s.page==="diversificacao"?diversification():s.page==="historico"?head(`${data.estudos.length} estudos · Mais recentes primeiro`,search("histsearch","Buscar no histórico",s.search))+'<section class="panel" id="studies"></section>':s.page==="arquivos"?files():s.page==="carteira"?portfolio():strategyView();
   if(s.page==="ativos"){
     $("frame").textContent="Inventário";$("assets").innerHTML="<b>Base local</b>";
     $("periodo").textContent="23 dez 2026";showInventory();
@@ -422,6 +488,7 @@ document.addEventListener("click",e=>{
   if(act==="compare")return comparePicker();
   if(act==="apply"){s.focus=picks();$("modal").close()}
   if(act==="graph")s.graph=k;
+  if(act==="impulseView")impulse.view=k;
   if(act==="mixcost")mix.cost=k;
   if(act==="mixrules")return showModal("Regras da composição",[mix.a,mix.b].filter(Boolean).map(key=>{
     const {c,r}=mixSeries.get(key);
@@ -438,6 +505,7 @@ document.addEventListener("click",e=>{
   if(act==="survivors")s.bag=rows().filter(r=>r.status==="passou").map(r=>r.nome);
   if(act==="clearbag")s.bag=[];
   if(act==="study"){
+    if(k==="H39"&&data.h39)return go("h39");
     if(data.rodadas.some(r=>r.id===k)){changeRun(data.rodadas.findIndex(r=>r.id===k));return go("estrategias")}
     if(k==="H27")return go("diversificacao");
     s.portfolio="combinada";go("carteira");if(k==="H11")setTimeout(()=>$("wf")?.scrollIntoView({block:"center"}),100);return;
@@ -460,6 +528,8 @@ document.addEventListener("change",({target:t})=>{
   if(t.name==="bag"){s.bag=[...document.querySelectorAll('input[name="bag"]:checked')].map(c=>c.value)}
   else if(t.id==="mixa"){mix.a=t.value;if(mix.a===mix.b)mix.b=""}
   else if(t.id==="mixb")mix.b=t.value;
+  else if(t.id==="impulseCost")impulse.cost=t.value;
+  else if(t.id==="impulseMetric")impulse.metric=t.value;
   else if(t.id==="grade")changeRun(+t.value);
   else if(["cost","hist","wf"].includes(t.id))s[t.id]=+t.value;
   else if(t.id==="limit"){s.limit=t.value;updateFocus()}else if(t.id==="status")s.status=t.value;

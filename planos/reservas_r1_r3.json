@@ -1,0 +1,28 @@
+{
+  "versao": 1,
+  "inicio": "2019-01-01",
+  "avaliacao": "2022-01-01",
+  "fim": "2026-12-21",
+  "tipo": "retrospectivo",
+  "fuso": "America/Sao_Paulo",
+  "ativos": ["WIN@N", "WDO@N", "WSP@N"],
+  "janela": 60,
+  "minimo": 40,
+  "tentativas_por_regra": 1,
+  "contratos": 1,
+  "atrasos_min": [0, 5],
+  "custo_centavos": {"WIN": [200, 400, 600, 800], "WDO": [1100, 1600, 2100, 2600]},
+  "estresse_centavos": {"WIN": 600, "WDO": 2100},
+  "K_max": 0.30,
+  "z_min": 1.5,
+  "regras": {
+    "R1": ["WDO", "14:00", "15:00", "16:00", "Continuação com |D| ao menos mediano e D não nulo. Filtro K até 0,30 contra a mesma regra sem filtro."],
+    "R2": ["WDO", "12:50", "13:15", "13:45", "Reversão de 12h50 a 13h10 após espera de um M5 em sessão regular, D não nulo de módulo ao menos mediano."],
+    "R2_controle": ["WDO", "13:50", "14:15", "14:45", "Mesma regra 60 minutos depois com mediana própria."],
+    "R3": ["WIN", "11:30", "12:00", "12:30", "Reverter z do resíduo WIN sobre WSP com intercepto e escala SSE/(n−2) sob raiz versus retorno de WIN padronizado com desvio amostral, mesmos pares, |z| ≥ 1,5."]
+  },
+  "replicas": 5000,
+  "semente": 20261223,
+  "blocos": [10, 5, 20],
+  "criterio": "Amostra comum, seis séries P e diferença para o controle. Exigir médias positivas e limites simultâneos de 95% positivos no bloco 10, depois atraso positivo para ambas. Mostrar cada par na cobertura própria. Nenhuma seleção conjunta com V1 a V4."
+}

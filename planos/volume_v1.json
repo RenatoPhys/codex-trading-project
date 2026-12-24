@@ -1,0 +1,31 @@
+{
+  "versao": 1,
+  "tipo": "retrospectivo",
+  "inicio": "2019-01-01",
+  "avaliacao": "2022-01-01",
+  "fim": "2026-12-21",
+  "fuso": "America/Sao_Paulo",
+  "fontes": {"WIN": "WIN@N_t5.parquet", "WDO": "WDO@N_t5.parquet"},
+  "campo": "volume",
+  "unidade": "contratos por intervalo M5",
+  "janela": 60,
+  "minimo": 40,
+  "contratos": 1,
+  "tentativas_por_regra": 1,
+  "regras": {
+    "V1": ["WDO", "10:00", "11:30", "12:00", "Faixa até 11h, maioria ponderada fora versus contagem em seis barras. Empate do controle pelo último fechamento."],
+    "V2": ["WDO", "14:00", "15:00", "16:00", "Corpo ao menos mediano com avanço e recuo. Filtrar a continuação pela média relativa maior nos avanços."],
+    "V3": ["WIN", "10:00", "12:00", "12:30", "Reverter até HLC3 ponderado por contratos versus perfil histórico. Empate a 1e-9 ponto."],
+    "V4": ["WIN", "14:00", "14:30", "15:00", "Corpos concordantes. Liderança por atividade média relativa versus corpo relativo. Placebo do pregão anterior."],
+    "V5": ["WIN", "14:00", "14:30", "15:00", "Piloto condicional, lado documentado em 95% da quantidade. Reverter corpo pequeno apenas com agressão concordante e absoluta no p80 ou acima."]
+  },
+  "principais": ["V1", "V2", "V3", "V4"],
+  "tolerancia": 1e-12,
+  "atrasos_min": [0, 5],
+  "custo_centavos": {"WIN": [200, 400, 600, 800], "WDO": [1100, 1600, 2100, 2600]},
+  "estresse_centavos": {"WIN": 600, "WDO": 2100},
+  "replicas": 5000,
+  "semente": 20261223,
+  "blocos": [10, 5, 20],
+  "criterio": "Interseção prévia de disponibilidade, P e delta simultâneos. Reprovar por média não positiva. Inconclusivo se algum LI95 b10 não for positivo. Suspender por atraso não positivo ou execução duvidosa. No máximo uma qualificada em ordem V1 a V4."
+}

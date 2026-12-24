@@ -175,6 +175,17 @@ dialog .plot{height:175px}
 dialog td{font-size:13px;white-space:normal;padding:10px}
 .study p{color:#43556d}.study .scroll{margin-block:18px}.study a{display:inline;font-weight:600}.study a svg{margin-left:6px}
 .study td,.study th{white-space:nowrap;padding:9px 12px}.study td:first-child{white-space:normal;min-width:100px}
+.study pre{padding:12px 14px;background:var(--paper);border-radius:8px}
+.study p code{overflow-wrap:anywhere}
+.focuslink{margin:-8px 0 18px}
+.impulse .legenditem small{font-size:12px}
+.impulse .legenditem strong{margin-bottom:2px}
+.impulse .controls{margin-top:16px;gap:18px;font-size:13px}
+.impulse .caption{flex-wrap:wrap;gap:9px}
+.impulse .sumrow td{background:#f2f8f7}
+@media(max-width:1120px){#rail nav{overflow-x:auto}}
+@media(max-width:700px){.impulse .legenditem small{font-size:11px}.impulse .legenditem span{align-items:baseline}.impulse .controls{gap:10px}}
+@media(max-width:480px){.impulse .legend{display:flex;flex-direction:column;align-items:stretch;gap:12px}.impulse .legenditem,.impulse .legenditem+.legenditem{display:grid;grid-template-columns:1fr auto;padding-left:0;border:0;align-items:center}.impulse .legenditem strong{font-size:17px}.impulse .legenditem small:last-child{text-align:right}}
 @media(max-width:1330px){:root{--rail:197px}.duo{gap:15px;grid-template-columns:minmax(0,1.8fr) minmax(300px,1fr)}.comparison,.triage,.pad{padding:18px}.mini{display:none}#screen,#bar,footer{padding-inline:24px}td,th{padding-inline:9px}.legenditem span{font-size:12px}}
 @media(max-width:1120px){:root{--rail:0px}#rail{position:static;width:100%;flex-direction:row;align-items:center;gap:25px;padding:11px 17px}.railfoot,nav small,nav b{display:none}nav{display:flex;gap:2px;margin:0}nav a{margin:0;padding:10px 11px;gap:7px;font-size:13px}#bar{height:45px}.brand{font-size:18px}.brand svg{width:31px}.brand small{font-size:8px}.heading{margin-bottom:17px}}
 @media(max-width:880px){.duo,.resources{grid-template-columns:1fr}.heading{align-items:flex-start;gap:15px}.railfoot,nav svg{display:none}.brand{padding:0}#rail{gap:12px}.breakdown{margin:5px 0;justify-content:center}.keys{max-width:230px}.ring{max-width:120px}.triage p{margin:5px 0 12px}.metrics>div{padding-inline:12px}.metrics small{font-size:12px}.tblhead{padding:16px}.legenditem strong{font-size:19px}.line{gap:10px}}

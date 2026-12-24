@@ -177,7 +177,58 @@ def fabrica(root: Path) -> dict:
             if rodada["ativo"] != ativo:
                 raise ValueError(f"{nome}: ativo não corresponde à triagem de {ativo}.")
             rodadas.append(rodada)
-    return dict(datas=datas, rodadas=rodadas, mix=_mix(evidencias, datas, rodadas))
+    return dict(datas=datas, rodadas=rodadas, mix=_mix(evidencias, datas, rodadas),
+                h39=_impulso(root, datas, rodadas))
+
+
+def _impulso(root, datas, rodadas):
+    """Confere as duas janelas da H39 contra a H24 e os diários da própria rodada."""
+    pasta = root / "resultados/concentracao/h39_001"
+    if not pasta.is_dir():
+        return None
+    h24 = next((r for r in rodadas if r["id"] == "H24"), None)
+    original = next((c for c in h24["cenarios"] if c["nome"] == "impulso"
+                     and c["limite"] == "1"), None) if h24 else None
+    if not original:
+        raise ValueError("A H39 exige o impulso da H24 com limite de uma posição.")
+    modos = ("sem_K", "K60", "K120")
+    custos = original["custos"]
+    anos = list(dict.fromkeys(d[:4] for d in datas))
+    resumo = {}
+    for r in _linhas(pasta / "resumo.csv"):
+        chave = (r["custo"], r["ano"], r["modo"])
+        if chave in resumo:
+            raise ValueError(f"H39 duplicada em {chave}.")
+        resumo[chave] = {k: int(r[k]) for k in ("operacoes", "bruto", "liquido", "dd", "delta")}
+    if set(resumo) != {(c, a, m) for c in custos for a in [*anos, "Total"] for m in modos}:
+        raise ValueError("Combinações de anos, custos ou filtros divergentes na H39.")
+    diarios = {c: [] for c in custos}
+    for r in _linhas(pasta / "diario.csv"):
+        diarios[r["custo"]].append(r)
+    grupos = {}
+    for custo, controle in custos.items():
+        dias = diarios[custo]
+        if [r["data"] for r in dias] != datas:
+            raise ValueError(f"Calendário da H39 divergente a R$ {custo}.")
+        series = [[int(r[m]) for r in dias] for m in modos]
+        extra = int(custo) - h24["base"]
+        if series[0] != [v - extra*n for v, n in zip(original["diario"], original["contagem"])]:
+            raise ValueError("O diário sem filtro diverge da H24.")
+        linhas = {}
+        for ano in [*anos, "Total"]:
+            itens = [resumo[custo, ano, m] for m in modos]
+            ref = controle if ano == "Total" else next(a for a in controle["anual"] if str(a["ano"]) == ano)
+            if any(itens[0][k] != ref[k] for k in ("operacoes", "liquido", "dd")):
+                raise ValueError(f"Referência H24 divergente em {ano} a R$ {custo}.")
+            for modo, item, serie in zip(modos, itens, series):
+                liquido = sum(v for d, v in zip(datas, serie) if ano == "Total" or d[:4] == ano)
+                if (item["liquido"] != liquido or item["delta"] != liquido - itens[0]["liquido"]
+                        or item["bruto"] - int(custo)*item["operacoes"] != liquido
+                        or item["dd"] < 0 or item["operacoes"] < 0):
+                    raise ValueError(f"Divergência na H39 em {ano}, {modo}, R$ {custo}.")
+            linhas[ano] = itens
+        grupos[custo] = dict(series=series, resumo=linhas)
+    return dict(custos=grupos, estresse=str(h24["estresse"]), pasta=pasta.relative_to(root).as_posix())
 
 
 def _mix(evidencias, datas, rodadas):

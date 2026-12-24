@@ -14,6 +14,8 @@ Use o seletor **WIN / WDO** no topo da visão geral. [Abrir WDO](Painel.html#wdo
 
 [Comparar WIN + WDO](Painel.html#diversificacao) abre a análise de contribuição à carteira. Escolha uma ou duas regras, compare custos e veja a queda máxima conjunta medida a cada cinco minutos. Os pares são retrospectivos e não representam alocações validadas.
 
+[Impulso H24](Painel.html#h39) compara a regra original com as janelas de 60 e 120 minutos da H39. Escolha o custo por operação e alterne a métrica anual. O gráfico usa fechamentos diários. A queda máxima de cinco minutos vem do resumo da simulação. A aba aparece quando a rodada local `resultados/concentracao/h39_001` está disponível. O gerador confere o diário da referência com a H24 e os saldos das três versões com os resumos anuais. Em **Histórico**, procure pelo código da hipótese para ler sua ficha. A seção **Arquivos** também dá acesso aos painéis locais da H38 e da H39 quando presentes.
+
 ## Histórico de pesquisa
 
 Na máquina de pesquisa, consulte `historico/README.md` antes de repetir um teste. O índice reúne hipóteses, resultados, limitações e questões em aberto. Use `historico/modelo.md` para registrar um estudo novo. As pastas `historico/` e `resultados/` são locais e ficam fora do Git.

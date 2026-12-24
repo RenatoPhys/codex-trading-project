@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import sys
 from datetime import date, datetime
 from decimal import Decimal
 from functools import partial
@@ -21,6 +22,7 @@ from .intermercado import INTERMERCADO
 from .lotes import COSTS, Lotes, validate_distance
 from .pattern_rsi import Params, entry_signals
 from .sessao import canal_diario, faixa_abertura, gap, movimento_abertura, primeira_saida
+from .sinais_volume import JANELAS, decisoes
 from .tempos import FLUXO, HORARIO, OHLC, RELATIVO, agregar
 
 
@@ -31,6 +33,7 @@ def _rsi(bars, window, lower, upper):
 
 # Uma função de sinais e os eixos da grade. Horários e saídas valem para todas.
 STRATEGIES = {
+    **{name: (partial(decisoes, name), ()) for name in JANELAS},
     "pattern_rsi": (_rsi, ("window", "lower", "upper")),
     "rompimento": (rompimento, ("window",)),
     "reversao": (reversao, ("window", "z")),
@@ -59,7 +62,7 @@ STRATEGIES = {
 
 USES_WIN = INTERMERCADO.keys() | RELATIVO.keys()
 # As regras de sessão originais contam M5 a partir de 09h e não podem ser reescaladas.
-M5_ONLY = INTERMERCADO.keys() | {
+M5_ONLY = INTERMERCADO.keys() | JANELAS.keys() | {
     "faixa_abertura", "gap", "forca_abertura", "exaustao_abertura", "continua_gap",
     "corrige_gap", "primeiro_rompimento", "falha_faixa", "canal_diario",
 }
@@ -146,6 +149,8 @@ def validate(plan):
     for name, axes in families.items():
         if name in M5_ONLY and minutes != 5:
             raise ValueError(f"{name} requer o relógio M5.")
+        if name in JANELAS:
+            raise ValueError("Use o plano de volume com horizonte fixo e fontes assinadas.")
         if name in USES_WIN and asset != "WDO":
             raise ValueError(f"{name} exige o WDO como ativo negociado.")
         count = sum(1 for _ in _grid(name, axes, asset))
@@ -153,8 +158,19 @@ def validate(plan):
     return start, end, sizes
 
 
-def signal_grid(engine, plan, name, reference=None, *, bars=None, daily=None):
+def signal_grid(engine, plan, name, reference=None, *, bars=None, daily=None, fontes_volume=None):
     """Eventos M5 comuns aos tetos e às variantes de execução de uma família."""
+    if name in JANELAS:
+        # As regras de horizonte só produzem eventos e decisões. Não há grade de barreiras.
+        if fontes_volume is None or plan.get("minutos", 5) != 5:
+            raise ValueError("A regra exige as fontes de volume em M5.")
+        precos, volumes, calendario, negocios = fontes_volume
+        ativo = JANELAS[name][0]
+        if engine.asset != ativo or not engine.index.equals(precos[ativo].index):
+            raise ValueError("Ativo negociado ou grade M5 incompatível com a regra.")
+        eventos, tabela = STRATEGIES[name][0](precos, volumes, calendario, negocios)
+        yield tabela, eventos
+        return
     index = engine.index
     allowed = index.hour.isin(plan["horas"]) & ((index.hour < 17) | (index.minute <= 45))
     signal = STRATEGIES[name][0]
@@ -244,6 +260,10 @@ def save(folder, plan, tables, source, bars, reference=None, reference_path=None
 
 
 def main(argv=None):
+    args_cli = sys.argv[1:] if argv is None else argv
+    if args_cli and Path(args_cli[0]).name == "volume_v1.json":
+        from .estudo_volume import main as volume_main
+        return volume_main(["--plano", *args_cli])
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plano", type=Path)
     parser.add_argument("--minutos", type=int, help="Tempo do sinal em minutos, substitui o do plano")

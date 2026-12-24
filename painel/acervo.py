@@ -31,6 +31,11 @@ def _estudos(indice):
             "resultado": _texto(resultado),
             "link": "historico/" + link[2],
         })
+        painel = {"H38": "comparar_wdo.html", "H39": "h39.html"}.get(link[1])
+        if painel:
+            local = (indice.parent / link[2].split("#")[0]).with_name(painel).resolve()
+            if indice.parent.resolve() in local.parents and local.is_file():
+                estudos[-1]["painel"] = local.relative_to(indice.parent.parent.resolve()).as_posix()
     return sorted(estudos, key=lambda estudo: int(estudo["id"][1:]))
 
 
