@@ -8,12 +8,26 @@ import pandas as pd
 OHLC = {"open": "first", "high": "max", "low": "min", "close": "last"}
 
 
-def agregar(bars, minutes):
-    """Blocos independentes por pregão, ancorados nas 09h de São Paulo."""
+def _extremos_m5(bars, blocks):
+    """Acumula os M5 observados até cada decisão, inclusive de blocos descartados."""
+    session = bars.loc[_slot(bars) >= 540]
+    by_day = session.groupby(session.index.normalize())
+    # Na grade M5 validada por Lotes, uma lacuna deixa o contador atrasado
+    # durante o resto do pregão. Não consultar a duração final da sessão.
+    complete = by_day.cumcount() * 5 == _slot(session) - 540
+    return blocks.assign(
+        high_m5=by_day.high.cummax().reindex(blocks.index),
+        low_m5=by_day.low.cummin().reindex(blocks.index),
+        completo_m5=complete.reindex(blocks.index, fill_value=False),
+    )
+
+
+def agregar(bars, minutes, *, auditar_extremos=False):
+    """Blocos completos desde 09h de São Paulo, com contexto M5 opcional."""
     if type(minutes) is not int or not 5 <= minutes <= 480 or minutes % 5:
         raise ValueError("Use blocos de 5 a 480 minutos, múltiplos de 5.")
     if minutes == 5:
-        return bars
+        return _extremos_m5(bars, bars) if auditar_extremos else bars
     # Lotes já verificou grade M5, unicidade e preços. A contagem detecta lacunas.
     elapsed = bars.index.hour * 60 + bars.index.minute - 540
     mask = elapsed >= 0
@@ -25,7 +39,7 @@ def agregar(bars, minutes):
     full.index = (days + pd.to_timedelta(540 + (slots + 1) * minutes - 5, unit="min")).rename(
         bars.index.name
     )
-    return full
+    return _extremos_m5(bars, full) if auditar_extremos else full
 
 
 def _slot(bars):

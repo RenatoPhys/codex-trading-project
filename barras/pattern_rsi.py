@@ -185,7 +185,9 @@ def reports(result: Result):
     annual["dd_diario"] = daily.groupby(daily.index.year).acumulado_ano.apply(
         lambda series: drawdown(series).max()
     )
-    annual["dd_5min"] = curve.groupby(curve.index.year).acumulado.apply(
-        lambda series: drawdown(series - series.iloc[0]).max()
+    # O saldo de referência é o anterior à primeira barra, que já pode ter custos.
+    changes = curve.acumulado.diff().fillna(curve.acumulado)
+    annual["dd_5min"] = changes.groupby(curve.index.year).apply(
+        lambda series: drawdown(series.cumsum()).max()
     )
     return daily, annual

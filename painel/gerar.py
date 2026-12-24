@@ -2,9 +2,10 @@
 
 import json
 import re
-from html import escape
+from html import escape, unescape
 from itertools import groupby
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from acervo import acervo
 from fabrica import fabrica
@@ -24,6 +25,12 @@ def ficha(arquivo, codigo):
 
     def referencia(match):
         titulo, destino = match.groups()
+        destino = unescape(destino)
+        url = urlsplit(destino)
+        if url.scheme == "https" and url.hostname:
+            return f'<a href="{escape(destino)}" target="_blank" rel="noopener noreferrer">{titulo}</a>'
+        if url.scheme or url.netloc:
+            return titulo
         local, _, ancora = destino.partition("#")
         caminho = (arquivo.parent / local).resolve()
         if ROOT not in caminho.parents or not caminho.is_file():

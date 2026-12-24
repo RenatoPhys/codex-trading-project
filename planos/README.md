@@ -51,13 +51,46 @@ Os planos [tempos](wdo_tempos.json) e [viés horário](wdo_fluxo.json) usam 100 
 
 ## Comparar rodadas concluídas
 
-Use a [triagem](triagem.py) com uma ou mais pastas. Ela exige lucro em cada ano de teste no custo base e lucro positivo no agregado ao custo total indicado. O padrão é R$ 6 por operação. O preço sob estresse precisa constar nos cenários já calculados. O CSV opcional inclui também as reprovações e os anos em caixa. O comando lê apenas os resumos e os planos. Ajuste os nomes para as pastas das suas rodadas.
+Use a [triagem](triagem.py) com uma ou mais pastas. Ela exige lucro em cada ano de teste no custo base e lucro positivo no agregado ao custo total indicado. O padrão é R$ 6 por operação. O preço sob estresse precisa constar nos cenários já calculados. O CSV opcional inclui também as reprovações e os anos em caixa. O comando lê `plano.json`, `resumo.csv` e `anual.csv`. Mostra os anos com operações, o custo de equilíbrio, a folga por operação no estresse, o saldo sem o melhor ano de estresse e o resultado no maior custo do plano. Ajuste os nomes para as pastas das suas rodadas.
 
 ```powershell
 python planos/triagem.py resultados/fabrica/h14_amplo resultados/fabrica/h15_curto --custo 6 --salvar resultados/fabrica/comparacao.csv
 ```
 
 Confira se o período, a execução e o custo base são comparáveis antes de interpretar as linhas em conjunto. Vários tetos podem reproduzir exatamente os mesmos negócios, por exemplo na estratégia de gap. A triagem serve para escolher o que investigar prospectivamente.
+
+## Auditoria retrospectiva
+
+O [auditor](../auditar_fabrica.py) usa uma política por família, plano, ativo, relógio e teto. Os parâmetros anuais variam dentro de cada política. Por padrão ele confere os cinco CSVs do piloto `h14_win_m5` contra o subconjunto de `h14_amplo` antes de excluir a repetição. Cada cenário inclui todos os dias registrados, mesmo em caixa. Uma data ausente em uma curva interrompe a comparação. Ausências comuns a todas as fontes exigem um calendário independente.
+
+| Arquivo | Como interpretar |
+|---|---|
+| `metodo.json` | Planos, versões, fontes, assinaturas, semente e universo carregado. |
+| `diagnostico.csv`, `diario.csv` | Políticas arquivadas e matriz de pregões a custo total de R$ 6 no WIN ou R$ 21 no WDO. O slippage embutido é cobrado uma vez. |
+| `cobertura_m5.csv` | Com `--m5`, primeira e última observação e intervalos vazios entre elas, inclusive na referência WIN. Feriados e leilões exigem conferência à parte. |
+| `efeitos.csv` | Com `--reexecutar`, operações criadas, eliminadas ou alteradas por instante de entrada, líquido e DD M5 por política, ano e custo. As colunas `delta_liquido` e `delta_dd` usam a etapa indicada em `comparador`. As colunas `vs_legado` e `dd_vs_legado` usam a versão original. |
+| `diagnostico_execucao.csv`, `trimestres.csv`, `diario_*` | Comparações sob estresse, saldos trimestrais e matrizes diárias das duas trajetórias. Cada versão constitui um diagnóstico separado. |
+
+O replay verifica a grade de treino, os livros e o DD original. `congelada` mantém as escolhas anuais antigas. `refeita` reaplica a seleção expansiva com as regras de execução de cada etapa. O cenário `extremos` acumula máximas e mínimas desde 09h nos M5 originais e exige caminho completo em `varre_canal` e `exaustao_dia`. A etapa `expiracao` exige a abertura exatamente cinco minutos após o início do M5 do sinal. Em `estresse`, os gaps observados têm prioridade e o stop ainda precede o alvo por lote. A partir dela, `maxima` e `minima` simulam separadamente a ordem dos extremos para todos os lotes. A vaga continua ocupada no instante da abertura que encerra a posição.
+
+O limite inferior simultâneo `li95_dia_b10` usa 5.000 reamostragens de blocos circulares conjuntos de 10 pregões, semente 20261223. Subtrai-se da média observada o percentil 95 do máximo das médias centradas e padronizadas, multiplicado pelo erro bootstrap fixo da política. Valores vazios ou não positivos são insuficientes pelo critério. Os blocos de 5 e 20 dias são sensibilidades. O cálculo é condicional às curvas produzidas, sem reotimização em cada réplica. Escolhas manuais, carteiras e mudanças de regime permanecem fora desse ajuste.
+
+### Zeragem e lacunas
+
+O replay mantém o último fechamento observado para isolar as mudanças. Essa convenção só serve para análise retrospectiva. Quando houver um calendário independente, informe a abertura do M5 cujo fechamento deve zerar a posição em cada data. Para a API abaixo, `bars` e `events` compartilham o índice M5 e `zeragens` contém um timestamp local por pregão.
+
+```python
+from barras.lotes import ExecucaoIndeterminada, Lotes
+
+motor = Lotes(bars, "WIN", trajectory="maxima", liquidation=zeragens)
+try:
+    resultado = motor.run(events, stop=200, target=1100, limit=1)
+except ExecucaoIndeterminada as falha:
+    print(falha.expected, falha.partial.curve.tail(1), falha.positions)
+    raise
+```
+
+Uma lacuna com posição aberta interrompe o cálculo e preserva o livro fechado, a marcação e os lotes pendentes. As recusas por expiração aparecem em `curve.expirados`, separadas das recusas por lotação. O modo padrão de `Lotes` e da fábrica continua reproduzindo o legado descrito a seguir.
 
 ## Como ler os resultados
 

@@ -153,7 +153,8 @@ def validate(plan):
     return start, end, sizes
 
 
-def simulations(engine, plan, name, limit, reference=None, *, bars=None, daily=None):
+def signal_grid(engine, plan, name, reference=None, *, bars=None, daily=None):
+    """Eventos M5 comuns aos tetos e às variantes de execução de uma família."""
     index = engine.index
     allowed = index.hour.isin(plan["horas"]) & ((index.hour < 17) | (index.minute <= 45))
     signal = STRATEGIES[name][0]
@@ -171,7 +172,12 @@ def simulations(engine, plan, name, limit, reference=None, *, bars=None, daily=N
             events = signal(bars, daily=daily, minutes=minutes, **params)
         else:
             events = signal(bars, **params)
-        events = events.reindex(index, fill_value=0).where(allowed, 0)
+        yield params, events.reindex(index, fill_value=0).where(allowed, 0)
+
+
+def simulations(engine, plan, name, limit, reference=None, *, bars=None, daily=None):
+    grid = signal_grid(engine, plan, name, reference, bars=bars, daily=daily)
+    for params, events in grid:
         for stop, target in product(plan["stops"], plan["alvos"]):
             result = engine.run(events, stop, target, limit, plan["execucao"])
             yield dict(**params, stop=stop, target=target), result

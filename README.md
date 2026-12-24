@@ -18,6 +18,18 @@ Use o seletor **WIN / WDO** no topo da visão geral. [Abrir WDO](Painel.html#wdo
 
 Na máquina de pesquisa, consulte `historico/README.md` antes de repetir um teste. O índice reúne hipóteses, resultados, limitações e questões em aberto. Use `historico/modelo.md` para registrar um estudo novo. As pastas `historico/` e `resultados/` são locais e ficam fora do Git.
 
+## Auditar a execução e a seleção
+
+O [auditor da fábrica](auditar_fabrica.py) preserva as rodadas originais. O primeiro comando roda exemplos sintéticos com pytest. O segundo confere os CSVs locais e calcula limites simultâneos. O terceiro também confere a origem M5 e reexecuta a grade nos mesmos preços. Cada comando que gera resultados usa uma pasta nova.
+
+```powershell
+python auditar_fabrica.py --demo
+python auditar_fabrica.py
+python auditar_fabrica.py --m5 "../00.database/candlestick data/futuros" --reexecutar
+```
+
+O auditor procura H14 a H26 em `resultados/fabrica/`. Use `--rodadas` seguido das pastas concluídas para indicar outro conjunto de planos de abertura com o mesmo período e custos de estresse. A inferência cobre apenas o conjunto carregado. Inclua também as tentativas descartadas. Consulte o [guia da auditoria](planos/README.md#auditoria-retrospectiva) para interpretar os arquivos e reproduzir a execução com calendário explícito.
+
 ## Primeira execução
 
 Na raiz da pasta, com Python 3.9 ou superior, instale as dependências se necessário.

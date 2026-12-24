@@ -1,10 +1,50 @@
-"""Compare rodadas salvas. Exige lucro em cada ano na base e no agregado sob estresse."""
+"""Triagem exploratória. Exige lucro em cada ano na base e no agregado sob estresse."""
 
 import argparse
 import json
 from pathlib import Path
 
 import pandas as pd
+
+
+def _diagnostics(folder, plan, table, summary, cost):
+    """Mede fragilidade sem reescolher parâmetros nem alterar a triagem."""
+    keys = ["estrategia", "limite"]
+    annual = pd.read_csv(folder / "anual.csv", dtype={"limite": str})
+    annual = annual.loc[annual.custo_total == cost]
+    years = range(plan["primeiro_teste"], int(plan["fim"][:4]) + 1)
+    if (
+        annual.duplicated(keys + ["ano"]).any()
+        or not annual.ano.isin(years).all()
+        or annual[["operacoes", "liquido"]].isna().any().any()
+    ):
+        raise ValueError(f"Anos inválidos sob estresse em {folder}.")
+    stats = annual.groupby(keys).agg(
+        anos=("ano", "size"), anos_operados=("operacoes", lambda n: (n > 0).sum()),
+        negocios=("operacoes", "sum"), saldo=("liquido", "sum"), melhor=("liquido", "max"),
+    )
+    table = table.join(stats, on=keys, validate="one_to_one")
+    if (
+        table.anos.ne(len(years)).any()
+        or table.negocios.ne(table.operacoes).any()
+        or table.saldo.round(2).ne(table.liquido_estresse).any()
+    ):
+        raise ValueError(f"Anual sob estresse não confere com o resumo em {folder}.")
+
+    # O líquido já desconta o custo total, inclusive o slippage embutido do WDO.
+    count = table.operacoes.where(table.operacoes > 0)
+    table["folga_estresse"] = table.liquido_estresse / count
+    table["custo_equilibrio"] = cost + table.folga_estresse
+    table["sem_melhor_ano_estresse"] = (table.liquido_estresse - table.melhor).round(2)
+    maximum = summary.custo_total.max()
+    worst = summary.loc[summary.custo_total == maximum, keys + ["liquido"]].set_index(keys)
+    table["custo_maximo"] = maximum
+    table = table.join(worst.liquido.rename("liquido_custo_maximo"), on=keys, validate="one_to_one")
+    for rate, net in [(cost, table.liquido_estresse), (maximum, table.liquido_custo_maximo)]:
+        expected = table.liquido - (rate - table.custo_total) * table.operacoes
+        if expected.round(2).ne(net).any():
+            raise ValueError(f"Cenário de custo {rate} inconsistente em {folder}.")
+    return table.drop(columns=["anos", "negocios", "saldo", "melhor"])
 
 
 def screen(folder, cost):
@@ -29,7 +69,7 @@ def screen(folder, cost):
     table.loc[table.anos_ativos == 0, "triagem"] = "sem seleção"
     passed = (table.anos_positivos == years) & (table.liquido_estresse > 0)
     table.loc[passed, "triagem"] = "passou"
-    return table.drop(columns="extra")
+    return _diagnostics(folder, plan, table.drop(columns="extra"), summary, cost)
 
 
 def main():
@@ -45,11 +85,14 @@ def main():
     except (OSError, ValueError, KeyError) as exc:
         parser.error(str(exc))
     passed = rows.loc[rows.triagem == "passou"]
-    print(f"{len(passed)} de {len(rows)} cenários passaram. Cada teto é uma simulação separada.")
+    print(f"{len(passed)} de {len(rows)} cenários passaram na triagem exploratória. "
+          "Cada teto é uma simulação separada. Não há promoção automática.")
     if len(passed):
         columns = ["rodada", "estrategia", "limite", "pico_contratos", "custo_total", "liquido",
-                   "drawdown", "liquido_estresse", "drawdown_estresse", "anos_positivos_estresse"]
-        print(passed[columns].to_string(index=False))
+                   "drawdown", "liquido_estresse", "drawdown_estresse", "anos_positivos_estresse",
+                   "anos_operados", "custo_equilibrio", "folga_estresse", "sem_melhor_ano_estresse",
+                   "custo_maximo", "liquido_custo_maximo"]
+        print(passed[columns].to_string(index=False, float_format="{:.2f}".format))
 
 
 if __name__ == "__main__":

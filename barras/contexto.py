@@ -55,8 +55,15 @@ def _signal(bars, window, *, daily, minutes, rule):
         buy = above & (bars.low <= ref.upper) & (close > ref.upper)
         sell = below & (bars.high >= ref.lower) & (close < ref.lower)
     else:
-        high = bars.high.groupby(days).cummax()
-        low = bars.low.groupby(days).cummin()
+        if "completo_m5" in bars:
+            # Uma lacuna desde a abertura impede afirmar quais extremos
+            # foram atingidos, mesmo que o bloco da decisão esteja íntegro.
+            high = bars.high_m5.where(bars.completo_m5)
+            low = bars.low_m5.where(bars.completo_m5)
+        else:
+            # Reprodução das rodadas originais, só com blocos completos.
+            high = bars.high.groupby(days).cummax()
+            low = bars.low.groupby(days).cummin()
         if rule == "varre_canal":
             inside = (close > ref.lower) & (close < ref.upper)
             buy = inside & (low < ref.lower) & (high <= ref.upper)

@@ -113,7 +113,7 @@ function graph(id,dates,lines){
 const dot=col=>`<i class="dot" style="background:${col}"></i>`;
 function updateFocus(){
   if(run().plano.minutos>5){
-    s.focus=rows().slice().sort((a,b)=>Number(!!b.custos[11].ativos)-Number(!!a.custos[11].ativos)||
+    s.focus=rows().slice().sort((a,b)=>Number(!!b.custos[11].operados)-Number(!!a.custos[11].operados)||
       b.custos[11].liquido-a.custos[11].liquido).slice(0,3).map(r=>r.nome);return;
   }
   const presets={H16:["rompimento","impulso"],H18:["forca_abertura","corrige_gap","primeiro_rompimento"],H19:["confirma_par","lider_win","diverge_par"]};
@@ -138,6 +138,10 @@ function spark(a){
   return `<svg class="spark" viewBox="0 0 94 28" aria-hidden="true"><polyline points="${d}" fill="none" stroke="${inc?tones[0]:"#d45c5f"}" stroke-width="1.35" stroke-linejoin="round"/></svg>`;
 }
 const totalInfo=()=>`${run().id} · ${rows().length} estratégias · ${int(run().configuracoes)} configurações na grade`;
+function auditLink(){
+  return data.estudos.some(study=>study.id==="H28")
+    ?btn(icon("book",15)+"Auditoria de execução e seleção · H28","read:H28","textbtn"):"";
+}
 function triage(){
   const counts=["passou","fora","anos em caixa","sem seleção"].map(k=>rows().filter(r=>r.status===k).length);
   const n=rows().length;let offset=0;
@@ -145,18 +149,19 @@ function triage(){
     const share=100*v/n,el=v?`<circle cx="54" cy="54" r="44" fill="none" stroke="${["#07947b","#6980c9","#dd9d4b","#e0e6ef"][i]}" stroke-width="11" pathLength="100" stroke-dasharray="${share-(share===100?0:1.2)} 100" stroke-dashoffset="${-offset}" transform="rotate(-90 54 54)"/>`:"";
     offset+=share;return el;
   }).join("");
-  return `<section class="panel triage"><div class="line"><h2>Triagem</h2><span class="code">${run().id}</span></div>
+  return `<section class="panel triage"><div class="line"><h2>Triagem exploratória</h2><span class="code">${run().id}</span></div>
   <div class="breakdown"><div class="ring"><svg viewBox="0 0 108 108" aria-hidden="true">${ring}</svg><div><strong>${counts[0]}</strong><small>de ${n}</small></div></div>
   <div class="keys">${["Passaram","Fora do critério","Anos em caixa","Sem seleção"].map((v,i)=>`<div>${dot(["#07947b","#6980c9","#dd9d4b","#e0e6ef"][i])}${v}<b>${counts[i]}</b></div>`).join("")}</div></div>
-  <p>Lucro em todos os anos a ${money(run().base)} e no período completo a ${money(run().estresse)} por operação. O filtro de custo não altera o critério.</p>
+  <p>Lucro em todos os anos a ${money(run().base)} e no período completo a ${money(run().estresse)} por operação. O filtro de custo não altera o critério. ${auditLink()}</p>
   ${btn((counts[0]?"Ver selecionadas":"Ver todas as estratégias")+icon("arrow",16),"selected","triagelink")}</section>`;
 }
 function compare(){
-  if(!rows().some(r=>stats(r).ativos)){
+  if(!rows().some(r=>stats(r).operados)){
     const best=Math.max(...rows().map(r=>r.melhorTreino));
+    const selected=rows().some(r=>stats(r).ativos);
     return `<section class="panel comparison"><div class="line"><h2>Resultado do treino</h2><span class="code">${run().id}</span></div>
-      <div class="noresult">${icon("chart",32)}<h2>Nenhuma estratégia elegível</h2>
-      <p>Todos os anos em caixa para este limite. Não há operações de teste para construir a curva.</p>
+      <div class="noresult">${icon("chart",32)}<h2>${selected?"Sem operações de teste":"Nenhuma estratégia elegível"}</h2>
+      <p>${selected?"Houve seleção de parâmetros.":"Todos os anos em caixa para este limite."} Não há operações de teste para construir a curva.</p>
       <strong>Maior líquido no treino · ${money(best)}</strong>
       <small>Entre todas as configurações e cortes de treino deste limite.</small></div></section>`;
   }
@@ -164,7 +169,7 @@ function compare(){
     ${tabs([["saldo","Resultado"],["dd","Drawdown"]],s.graph,"graph")}</div>
     <div class="legend">${s.focus.map((key,i)=>{
       const r=get(key),m=stats(r);
-      return btn(`<span>${dot(tones[i])}${names[key]}</span><strong>${m.ativos?money(s.graph==="saldo"?m.liquido:Math.min(...drops(acc(flow(r))))):"Em caixa"}</strong>`,"detail:"+key,"legenditem");
+      return btn(`<span>${dot(tones[i])}${names[key]}</span><strong>${m.operados?money(s.graph==="saldo"?m.liquido:Math.min(...drops(acc(flow(r))))):m.ativos?"Sem operações":"Em caixa"}</strong>`,"detail:"+key,"legenditem");
     }).join("")}</div>
     <div class="plot" id="overviewplot"></div>
     <div class="caption"><span>Fechamentos diários · ${int(data.datas.length)} pregões</span>${btn(icon("sliders",14)+"Comparar","compare")}</div></section>`;
@@ -172,7 +177,7 @@ function compare(){
 function list(){
   const key=r=>s.sort==="nome"?names[r.nome]:s.sort==="status"?r.status:s.sort==="ratio"?ratio(stats(r)):stats(r)[s.sort];
   return rows().filter(r=>(s.status==="todas"||s.status===r.status)&&clean(names[r.nome]+" "+r.nome).includes(clean(s.query.trim()))).sort((a,b)=>{
-    if(!["nome","status"].includes(s.sort)&&!!stats(a).ativos!==!!stats(b).ativos)return stats(a).ativos?-1:1;
+    if(!["nome","status"].includes(s.sort)&&!!stats(a).operados!==!!stats(b).operados)return stats(a).operados?-1:1;
     const x=key(a),y=key(b);
     return (s.desc?-1:1)*(typeof x==="string"?x.localeCompare(y,"pt-BR"):x-y);
   });
@@ -183,11 +188,11 @@ function renderTable(){
   $("grid").innerHTML=!all.length?empty("Nenhuma estratégia corresponde aos filtros. "+btn("Limpar filtros","reset","textbtn")):`<table><thead><tr>
    ${th("Estratégia","nome")}<th class="mini">Curva</th>${th("Líquido","liquido")}${th("DD máximo","dd")}${th("Lucro/DD","ratio")}${th("Operações","operacoes")}${th("Pico","pico")}${th("Anos +","positivos")}${th("Triagem","status")}<th></th>
   </tr></thead><tbody>${all.map(r=>{
-    const m=stats(r),k=r.nome,on=m.ativos>0;
+    const m=stats(r),k=r.nome,on=m.operados>0;
     return `<tr data-do="detail:${k}"><td>${btn(names[k],"detail:"+k,"name")}</td>
     <td class="mini">${on?spark(acc(flow(r))):"—"}</td><td class="em ${color(m.liquido)}">${on?money(m.liquido):"—"}</td>
     <td>${on?money(m.dd):"—"}</td><td class="em">${dec(ratio(m))}</td><td>${int(m.operacoes)}</td><td>${m.pico}</td>
-    <td><span class="years" title="${m.positivos} de ${m.anual.length} anos positivos">${m.anual.map(y=>`<i class="${!y.parametros?"":y.liquido>0?"good":y.liquido<0?"bad":""}" title="${y.ano} · ${y.parametros?money(y.liquido):"Em caixa"}"></i>`).join("")}<b>${m.positivos}/${m.anual.length}</b></span></td><td>${badge(r)}</td><td>${icon("next",15)}</td></tr>`;
+    <td><span class="years" title="${m.positivos} de ${m.anual.length} anos positivos · ${yearsInfo(m)}">${m.anual.map(y=>`<i class="${!y.parametros?"":y.liquido>0?"good":y.liquido<0?"bad":""}" title="${y.ano} · ${y.operacoes?money(y.liquido):y.parametros?"Com seleção, sem operações":"Sem seleção"}"></i>`).join("")}<b>${m.positivos}/${m.anual.length}</b></span></td><td>${badge(r)}</td><td>${icon("next",15)}</td></tr>`;
   }).join("")}</tbody></table>`;
 }
 function tablePanel(){
@@ -196,11 +201,12 @@ function tablePanel(){
   ${btn(icon("export",16)+"CSV","export","outline")}</div></div><div class="scroll" id="grid"></div><div class="tfooter">DD máximo nas barras de 5 minutos · Pico em contratos brutos · Clique em uma linha para ver a regra e os anos.</div></section>`;
 }
 function strategyView(){
-  const active=rows().filter(r=>stats(r).ativos);
+  const selected=rows().filter(r=>stats(r).ativos),active=rows().filter(r=>stats(r).operados);
   return head(s.page==="inicio"?totalInfo():`${run().id} · ${int(run().configuracoes)} configurações · ${int(data.datas.length)} pregões de teste`,filters())+
   (s.page==="inicio"?`<div class="duo">${compare()}${triage()}</div>`:
-  metrics([["Com operações",active.length+" de "+rows().length],["Líquido positivo",active.filter(r=>stats(r).liquido>0).length],["Anos em caixa",rows().filter(r=>r.status==="anos em caixa").length+" parciais"],["Sem seleção",rows().length-active.length]]))+tablePanel();
+  metrics([["Com seleção",selected.length+" de "+rows().length],["Com operações",active.length+" de "+rows().length],["Líquido positivo",active.filter(r=>stats(r).liquido>0).length],["Sem seleção",rows().length-selected.length]]))+tablePanel();
 }
+const yearsInfo=m=>`Anos com parâmetros selecionados · ${m.ativos} de ${m.anual.length} · Anos com operações · ${m.operados} de ${m.anual.length}`;
 function params(p){
   if(!p)return "Em caixa";
   const keys={window:"N",z:"z",lower:"Venda",upper:"Compra",stop:"Stop",target:"Alvo",min_gap:"Gap mín."};
@@ -211,13 +217,13 @@ function detail(k){
   showModal(names[k],`<div class="line">${badge(r)}<span class="sub">${run().id} · ${run().ativo} · ${tier(s.run)} · ${cap(s.limit)} · ${money(s.cost)} por operação</span></div>
     <p>${esc(data.regras[k]||"").replace("upper","corte de compra").replace("lower","corte de venda")}</p>
     ${k==="confirma_par"?note('Consulte a concentração por ano e o teste de atraso da entrada às 13h05. '+btn("Ler estudo H19","read:H19","textbtn")):""}
-    ${m.ativos?metrics([["Líquido",money(m.liquido)],["DD de 5 min",money(m.dd)],["Lucro/DD",dec(ratio(m))],["Pico bruto",m.pico+" "+run().ativo]])+`<div id="detailplot" class="plot"></div>`:note("Nenhuma configuração elegível nos treinos. A estratégia ficou em caixa em todos os anos.")}
-    <h3>Escolha anual e resultados</h3><div class="scroll"><table><thead><tr><th>Ano</th><th>Líquido</th><th>DD de 5 min</th><th>Operações</th><th>Parâmetros escolhidos</th></tr></thead><tbody>
+    ${m.operados?metrics([["Líquido",money(m.liquido)],["DD de 5 min",money(m.dd)],["Lucro/DD",dec(ratio(m))],["Pico bruto",m.pico+" "+run().ativo]])+`<div id="detailplot" class="plot"></div>`:note(m.ativos?"Houve seleção de parâmetros, mas nenhuma operação nos anos de teste.":"Nenhuma configuração elegível nos treinos. A estratégia ficou em caixa em todos os anos.")}
+    <h3>Escolha anual e resultados</h3><p>${yearsInfo(m)}</p><div class="scroll"><table><thead><tr><th>Ano</th><th>Líquido</th><th>DD de 5 min</th><th>Operações</th><th>Parâmetros escolhidos</th></tr></thead><tbody>
     ${m.anual.map(y=>`<tr><td>${y.ano}</td><td class="${color(y.liquido)}">${money(y.liquido)}</td><td>${money(y.dd)}</td><td>${int(y.operacoes)}</td><td class="params">${params(y.parametros)}</td></tr>`).join("")}</tbody></table></div>
     <h3>Sensibilidade aos custos</h3>${metrics(Object.entries(r.custos).map(([c,t])=>[money(+c)+" por operação",money(t.liquido)]))}
     <p>${int(r.elegiveis)} de ${int(r.testes)} treinos elegíveis. Maior líquido em treino de qualquer janela anual, ${money(r.melhorTreino)}. ${int(m.operacoes)} operações · ${int(m.descartados)} sinais descartados pelo teto. Stops e alvos em pontos. N indica a janela do sinal.</p>
     <div class="line">${link(run().pasta+"/treino.csv","Treinos da grade")}${btn(icon(inBag?"minus":"plus",16)+(inBag?"Retirar do simulador":"Adicionar ao simulador"),"bag:"+k,"primary")}</div>`);
-  if(m.ativos)graph("detailplot",data.datas,[{name:names[k],v:acc(flow(r))}]);
+  if(m.operados)graph("detailplot",data.datas,[{name:names[k],v:acc(flow(r))}]);
 }
 function comparePicker(){
   showModal("Comparar estratégias",`<p>Escolha de uma a três estratégias para o gráfico da visão geral.</p><div class="checklist">${rows().map(r=>`<label><input name="pick" value="${r.nome}" type="checkbox" ${s.focus.includes(r.nome)?"checked":""}>${names[r.nome]}</label>`).join("")}</div><div class="line"><span id="picked"></span>${btn("Aplicar ao gráfico","apply","primary")}</div>`);
@@ -249,7 +255,7 @@ function bagSeries(){
 }
 function simulate(){
   const v=bagSeries(),curve=acc(v),net=sum(v),dd=-Math.min(...drops(curve)),members=s.bag.map(get);
-  return `<section class="panel pad"><div class="line"><h2>Estratégias na composição</h2>${filters()}</div><div class="checklist">${rows().map(r=>`<label><input type="checkbox" name="bag" value="${r.nome}" ${s.bag.includes(r.nome)?"checked":""}>${names[r.nome]}${!stats(r).ativos?" · caixa":""}</label>`).join("")}</div>
+  return `<section class="panel pad"><div class="line"><h2>Estratégias na composição</h2>${filters()}</div><div class="checklist">${rows().map(r=>`<label><input type="checkbox" name="bag" value="${r.nome}" ${s.bag.includes(r.nome)?"checked":""}>${names[r.nome]}${stats(r).operados?"":stats(r).ativos?" · sem operações":" · caixa"}</label>`).join("")}</div>
   <div class="line">${btn("Selecionar as que passaram","survivors","outline")}${btn("Limpar composição","clearbag","textbtn")}</div></section>
   <section class="panel pad"><h2>Composição exploratória</h2>${note("Cada estratégia conserva seu próprio limite. A soma ignora teto global, margem e compensação de posições. O drawdown usa apenas fechamentos diários.")}
   ${!members.length?empty("Selecione uma ou mais estratégias acima."):metrics([["Líquido combinado",money(net)],["DD diário",money(dd)],["Pior dia",money(Math.min(...v))],["Operações",int(sum(members.map(r=>stats(r).operacoes)))]])+`<div id="bagplot" class="plot"></div><div class="scroll"><table><thead><tr><th>Composição</th><th>Líquido</th><th>Operações</th><th>Pico individual</th></tr></thead><tbody>${members.map(r=>`<tr><td>${names[r.nome]}</td><td class="${color(stats(r).liquido)}">${money(stats(r).liquido)}</td><td>${int(stats(r).operacoes)}</td><td>${stats(r).pico} ${run().ativo}</td></tr>`).join("")}</tbody></table></div>`}</section>`;
@@ -283,7 +289,7 @@ function diversification(){
     <section class="panel triage"><div class="line"><h2>Composição</h2><span class="code">Simulação</span></div>
     ${opts("Primeira regra do WDO","mixa",choices,mix.a)}
     ${opts("Segunda regra do WDO","mixb",[["","Sem segunda regra"],...choices.filter(([k])=>k!==mix.a)],mix.b)}
-    <p>O WIN mantém os parâmetros de H11. Cada regra opera até 1 WDO. Pico observado de ${stat.pico} WDO. Custos por operação na ordem WIN / WDO.</p>
+    <p>H11 sem teto comum com o WDO. Cada regra opera até 1 WDO. Pico observado de ${stat.pico} WDO. A lista usa o lucro retrospectivo no custo base. Custos na ordem WIN / WDO. ${auditLink()}</p>
     <div class="pairactions">${btn("Viés 30 + Impulso 120","pair:fluxo","outline")}${btn("Choque 60 + Impulso 120","pair:choque","outline")}</div>
     ${btn(icon("book",15)+"Regras e parâmetros","mixrules","textbtn")}</section></div>
     ${metrics([["Líquido do WDO",money(sum(wdo))],["DD do WIN · 5 min",money(m.dd)],["DD conjunto · 5 min",money(stat.dd)],["Variação do DD",(delta>0?"+":"")+money(delta)]])}
@@ -384,12 +390,12 @@ function method(){
   showModal("Como ler o painel",`<h3>WIN e WDO</h3><p>De H20 a H26 o sinal usa blocos completos de 10 a 120 minutos desde as 09h. A execução e a marcação do risco usam barras de 5 minutos.</p><p>O primeiro treino vai de 2019 a 2021. A cada janeiro a fábrica usa os anos anteriores e escolhe uma regra por estratégia e teto. O teste termina em 21/12/2026. O histórico já havia sido explorado.</p>
   <h3>Seleção e custos</h3><p>Vence o maior lucro líquido dividido pelo drawdown de 5 minutos. O treino exige 200 operações em H14 a H17, 150 em H18 e 100 de H19 a H26, lucro e drawdown positivos. O custo base por operação é R$ 2 no WIN e R$ 11 no WDO. Aumentar o custo preserva negócios e parâmetros.</p>
   <h3>Limites e execução</h3><p>Operações independentes na abertura seguinte. Compras e vendas ocupam vagas separadas. Stop no toque, com ajuste de gap, alvo com folga de um tick (5 pontos no WIN e 0,5 no WDO) e zeragem no último fechamento disponível. O teto é individual por estratégia.</p>
-  <h3>Triagem fixa</h3><p>Passou quem lucrou em cada ano no custo base e no agregado a R$ 6 no WIN ou R$ 21 no WDO. “Parcial” indica anos em caixa e “Em caixa” indica ausência de parâmetros elegíveis em todos os anos. O gráfico usa fechamentos diários. A tabela mostra o drawdown máximo intradiário.</p>
+  <h3>Triagem exploratória</h3><p>Passou quem lucrou em cada ano no custo base e no agregado a R$ 6 no WIN ou R$ 21 no WDO. “Parcial” indica seleção em parte dos anos e “Em caixa” indica ausência de parâmetros elegíveis em todos os anos. Um ano com parâmetros escolhidos pode terminar sem operações. O gráfico usa fechamentos diários. A tabela mostra o drawdown máximo nos fechamentos de cinco minutos.</p>
   <h3>Carteira</h3><p>H13 e H11 estudam a combinada do WIN. O simulador soma séries diárias de uma grade por vez. WIN + WDO compara H11 com uma ou duas regras do dólar, mantendo os custos de cada perna. No intermercado, o WIN serve de referência e só o WDO é negociado. Nenhuma tela envia ordens ou contém dados de uma conta real.</p>${link("planos/README.md","Guia da fábrica")}`);
 }
 function exportCSV(){
-  const lines=[["Ativo","Grade","Limite","Custo total","Estratégia","Líquido","DD 5 min","Lucro/DD","Operações","Pico","Anos positivos","Triagem"]];
-  for(const r of list()){const t=stats(r);lines.push([run().ativo,run().id,s.limit,s.cost,names[r.nome],t.liquido,t.dd,dec(ratio(t)),t.operacoes,t.pico,t.positivos,r.status])}
+  const lines=[["Ativo","Grade","Limite","Custo total","Estratégia","Líquido","DD 5 min","Lucro/DD","Operações","Pico","Anos com parâmetros selecionados","Anos com operações","Anos positivos","Triagem"]];
+  for(const r of list()){const t=stats(r);lines.push([run().ativo,run().id,s.limit,s.cost,names[r.nome],t.liquido,t.dd,dec(ratio(t)),t.operacoes,t.pico,t.ativos,t.operados,t.positivos,r.status])}
   const a=document.createElement("a");a.download=`${run().id}_${s.limit}${run().ativo}_custo${s.cost}.csv`;a.href=URL.createObjectURL(new Blob(["\ufeff"+lines.map(row=>row.join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
 function go(k){if(location.hash!=="#"+k)location.hash=k;else route()}

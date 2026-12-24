@@ -39,7 +39,8 @@ def signals(close, indicator, hour, allowed, lower, upper):
 
 @njit(cache=True, nogil=True)
 def execute(high, low, close, sides, last, stop, target, buffer, cost, detailed,
-            opening=None, limit=288, tick_size=5, tick_value=1):
+            opening=None, limit=288, tick_size=5, tick_value=1,
+            trajectory=0, missing_after=None):
     """Preços inteiros e resultado em reais. Os padrões mantêm o WIN em pontos."""
     n = len(close)
     active = np.empty(24 * 60 // 5, dtype=np.int64)
@@ -50,7 +51,7 @@ def execute(high, low, close, sides, last, stop, target, buffer, cost, detailed,
     realized = peak = day_peak = max_dd = day_dd = 0
 
     for i in range(n):
-        # Na abertura ainda não conhecemos as saídas intrabar dos outros lotes.
+        # A ordem já foi decidida. Nem um gap libera vaga para o mesmo preço de abertura.
         if opening is not None and sides[i] and opened < limit:
             active[opened] = i
             opened += 1
@@ -65,7 +66,16 @@ def execute(high, low, close, sides, last, stop, target, buffer, cost, detailed,
             favorable = high[i] - price if side == 1 else price - low[i]
             stopped = adverse > stop if opening is None else adverse >= stop
             reached = favorable >= target + buffer
-            if stopped:
+            if opening is not None and trajectory and entry != i:
+                # Um gap observável resolve a saída antes dos extremos intrabar.
+                move = side * (opening[i] - price)
+                if move <= -stop:
+                    reached = False
+                elif move >= target + buffer:
+                    stopped = False
+            # Mesmo caminho para todos os lotes. Máxima (+1) favorece primeiro
+            # compras, mínima (-1) vendas. Legado (0) e estresse (2) priorizam stop.
+            if stopped and not (reached and trajectory == side):
                 reason, exit_price = 1, price - side * stop
                 if opening is not None and side * (opening[i] - exit_price) < 0:
                     exit_price = opening[i]
@@ -115,5 +125,10 @@ def execute(high, low, close, sides, last, stop, target, buffer, cost, detailed,
             marks[i, 1] = position
             marks[i, 2] = pnl
             marks[i, 3] = peak - pnl
+            if missing_after is not None and missing_after[i] and opened:
+                # A última marca observável mantém os lotes em aberto. Nunca
+                # substituímos uma zeragem programada ausente pelo preço anterior.
+                marks = marks[:i + 1]
+                break
 
     return ledger[:count], marks, (count, wins, realized, max_dd, day_dd, max_open, ambiguous)

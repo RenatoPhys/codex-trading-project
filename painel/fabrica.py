@@ -145,8 +145,11 @@ def _rodada(root, nome, triagem, datas):
             raise ValueError(f"{nome} {chave}: período da triagem diverge do diário.")
         for custo, total in cenario["custos"].items():
             anual = total["anual"]
+            total["operados"] = sum(a["operacoes"] > 0 for a in anual)
             if (
                 [a["ano"] for a in anual] != anos
+                or sum(a["parametros"] is not None for a in anual) != total["ativos"]
+                or any(a["operacoes"] and a["parametros"] is None for a in anual)
                 or sum(a["liquido"] for a in anual) != total["liquido"]
                 or sum(a["operacoes"] for a in anual) != total["operacoes"]
             ):
