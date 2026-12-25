@@ -20,9 +20,17 @@ def load_bars(path: Path, start: Optional[date] = None, end: Optional[date] = No
     if path.suffix.lower() == ".csv":
         data = pd.read_csv(path, usecols=columns)
     else:
-        # O acervo local tem uma pasta anomesdia=AAAAMMDD por pregão.
+        # Futuros particionam por dia. Nas ações a chave está no arquivo anual.
         filters = []
-        if path.is_dir() and next(path.glob("anomesdia=*"), None):
+        usar_data = False
+        if path.is_dir() and (start or end):
+            usar_data = next(path.glob("anomesdia=*"), None) is not None
+            if not usar_data:
+                anual = next(path.glob("[0-9][0-9][0-9][0-9].parquet"), None)
+                if anual:
+                    import pyarrow.parquet as pq
+                    usar_data = "anomesdia" in pq.read_schema(anual).names
+        if usar_data:
             if start:
                 filters.append(("anomesdia", ">=", int(start.strftime("%Y%m%d"))))
             if end:

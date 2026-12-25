@@ -32,6 +32,8 @@ O ICF@N em M5 tem 28.775 barras entre 27/08/2018 e 31/08/2023 no SQLite. Apenas 
 
 ## Base de ações da B3
 
+**Atualização de 25/12/2026.** A [base Parquet de ações](ACOES_B3.md) inclui a coleta da Rico e o complemento do SQLite. Consulte `acoes_b3/_controle/universo.csv` e `series.csv` para a cobertura nova. A lista abaixo preserva o levantamento de 23/12 do SQLite.
+
 São **457 tickers históricos** no SQLite, com cobertura global de 02/01/2018 a 09/08/2023. Cada código é contado como aparece na base, inclusive códigos antigos. As 3.196 tabelas com dados foram conferidas por contagem, datas extremas e existência de pelo menos uma barra com tempo e quatro preços preenchidos. Outras 49 tabelas estavam vazias. A verificação não desconta duplicatas.
 
 Todos os 457 têm M2, M5, M10, M15, M30 e H1. A frequência diária aparece em 453, com exceção de BEES4, BOAS3, CRDE3 e IGBR3. Apenas VALE3 tem M1, até 26/05/2023.

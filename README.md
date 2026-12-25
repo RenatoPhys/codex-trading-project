@@ -1,10 +1,12 @@
 # Backtest por barras · WIN, WDO e BIT
 
-Pesquisa intradiária com horário e OHLC. A **fábrica de estratégias** testa WIN e WDO com sinais de 5 a 120 minutos e execução em barras de cinco minutos. Os comandos individuais continuam disponíveis para reproduzir o **Pattern RSI** original e o **Donchian** de posição líquida em WIN, WDO ou BIT. O projeto não conecta ao MT5 nem envia ordens.
+Pesquisa intradiária com horário e OHLC. A **fábrica de estratégias** testa WIN e WDO com sinais de 5 a 120 minutos e execução em barras de cinco minutos. Os comandos individuais continuam disponíveis para reproduzir o **Pattern RSI** original e o **Donchian** de posição líquida em WIN, WDO ou BIT. Os backtests funcionam offline. Apenas o coletor de ações usa o MT5, para leitura de cotações.
 
 ## Dados disponíveis
 
 Consulte o [catálogo de ativos e cobertura](ATIVOS.md) antes de definir o período de uma pesquisa. Na máquina com o acervo, a [aba Ativos](Painel.html#ativos) filtra por símbolo, fonte e tempo gráfico. Use `python -m barras.inventario` para conferir os candles Parquet sem executar estratégias.
+
+O [guia das ações da B3](ACOES_B3.md) mostra como ler as séries anuais, consultar a origem de cada período e exportar partições diárias para leitores antigos.
 
 ## Painel local
 

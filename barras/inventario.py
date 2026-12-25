@@ -1,4 +1,4 @@
-"""Inventário dos candles Parquet de futuros e Tickmill. Não lê o backup."""
+"""Inventário dos candles Parquet de futuros, Tickmill e ações B3. Não lê o backup."""
 
 import argparse
 import csv
@@ -8,22 +8,49 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pyarrow.parquet as pq
 
 from .dados import DATABASE, OHLC
 
-SOURCES = {"Parquet futuros": "candlestick data/futuros", "Tickmill": "tickmill/forex"}
+STOCK_SOURCES = {
+    "Parquet ações": "candlestick data/acoes_b3",
+    "Parquet ações (SQLite histórico)": "candlestick data/acoes_b3/_historico_sqlite",
+}
+SOURCES = {"Parquet futuros": "candlestick data/futuros", "Tickmill": "tickmill/forex",
+           **STOCK_SOURCES}
 COLUMNS = ["fonte", "ativo", "serie", "tempo", "inicio", "fim", "particoes",
            "dias_lidos", "linhas_amostra", "duplicatas_amostra", "situacao"]
 
 
-def sample(day):
-    """Verifica tempo e OHLC em uma partição. Conta todas as linhas lidas nesse dia."""
-    data = pd.read_parquet(day, columns=["time", *OHLC], engine="pyarrow")
+def stock_days(path, failures):
+    """Conta pregões como partições lógicas. Lê só a chave diária de cada ano."""
+    days = []
+    for year in sorted(path.glob("[0-9][0-9][0-9][0-9].parquet")):
+        try:
+            with pq.ParquetFile(year) as parquet:
+                dates = parquet.read(columns=["anomesdia"], use_threads=False)["anomesdia"]
+            if not len(dates) or dates.null_count:
+                raise ValueError("ano vazio ou datas ausentes")
+            keys = dates.unique().to_pylist()
+            expected = int(year.stem)
+            if any(not isinstance(day, int) or day // 10000 != expected for day in keys):
+                raise ValueError("data fora do ano do arquivo")
+            days.extend((str(day), year) for day in keys)
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            failures.append(f"{year.name} {type(exc).__name__}")
+    return sorted(days)
+
+
+def sample(day, ymd=None):
+    """Lê um dia de uma partição Hive ou de um arquivo anual com anomesdia."""
+    filters = [("anomesdia", "=", int(ymd))] if ymd is not None else None
+    data = pd.read_parquet(day, columns=["time", *OHLC], engine="pyarrow", filters=filters)
     when = pd.to_datetime(data.time, format="ISO8601", errors="raise")
     prices = data[OHLC].to_numpy(dtype=float)
     if data.empty or when.isna().any() or not np.isfinite(prices).all():
         raise ValueError("partição vazia ou valores ausentes")
-    if not when.dt.strftime("%Y%m%d").eq(day.name[-8:]).all():
+    expected = str(ymd) if ymd is not None else day.name[-8:]
+    if not when.dt.strftime("%Y%m%d").eq(expected).all():
         raise ValueError("data incompatível")
     if ((data.high < data[["open", "close"]].max(axis=1)) |
             (data.low > data[["open", "close"]].min(axis=1))).any():
@@ -36,16 +63,22 @@ def inspect_series(job):
     symbol, code = path.stem.rsplit("_t", 1)
     asset = re.split("[@$]", symbol)[0] if source == "Parquet futuros" else symbol
     timeframe = "H1" if code == "16385" else "M" + code
-    days = sorted(d for d in path.iterdir() if re.fullmatch(r"anomesdia=\d{8}", d.name)
-                  and d.is_dir())
-    selected = sorted({0, len(days)//2, len(days)-1}) if days else []
     known, failures = {}, []
+    if source in STOCK_SOURCES:
+        if code == "16408":
+            timeframe = "D1"
+        days = stock_days(path, failures)
+    else:
+        days = sorted((d.name[-8:], d) for d in path.iterdir()
+                      if re.fullmatch(r"anomesdia=\d{8}", d.name) and d.is_dir())
+    selected = sorted({0, len(days)//2, len(days)-1}) if days else []
 
     def check(i):
+        ymd, location = days[i]
         try:
-            known[i] = sample(days[i])
+            known[i] = sample(location, ymd if source in STOCK_SOURCES else None)
         except (OSError, ValueError, TypeError, KeyError) as exc:
-            failures.append(f"{days[i].name} {type(exc).__name__}")
+            failures.append(f"anomesdia={ymd} {type(exc).__name__}")
 
     for i in selected:
         check(i)
@@ -56,7 +89,7 @@ def inspect_series(job):
                 check(i)
             if i in known:
                 break
-    dates = [pd.Timestamp(days[i].name[-8:]).date().isoformat() for i in sorted(known)]
+    dates = [pd.Timestamp(days[i][0]).date().isoformat() for i in sorted(known)]
     status = "ok" if known else "sem amostra válida"
     if failures:
         status += " | " + ", ".join(failures[:3])
