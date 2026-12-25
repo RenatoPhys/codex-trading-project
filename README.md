@@ -22,6 +22,21 @@ Use o seletor **WIN / WDO** no topo da visão geral. [Abrir WDO](Painel.html#wdo
 
 Na máquina de pesquisa, consulte `historico/README.md` antes de repetir um teste. O índice reúne hipóteses, resultados, limitações e questões em aberto. Use `historico/modelo.md` para registrar um estudo novo. As pastas `historico/` e `resultados/` são locais e ficam fora do Git.
 
+## Laboratório intradiário · H40 a H43
+
+O [laboratório](lab_intraday/) compara a persistência do movimento do WIN (H40), a reação do WDO (H41), a fragmentação dos negócios do WIN (H42) e a participação das ações no sinal do WIN (H43). Execute os comandos na raiz do projeto.
+
+```powershell
+python -m lab_intraday --help
+python -m lab_intraday.rever_h43 --help
+python -m lab_intraday.horario_h43 --help
+python -m lab_intraday.minutos_h43 --help
+```
+
+A simulação usa o calendário local e as barras M5 dos futuros. Para incluir H42, passe o CSV preparado por [fragmentacao](lab_intraday/fragmentacao.py) em `--fita`. Para H43, passe em `--acoes` o Parquet gerado por [extrair](lab_intraday/extrair.py) e [cadastro](lab_intraday/cadastro.py). Use `--prioritarios` para rodar apenas os estudos H42 e H43 com as fontes fornecidas. Escolha uma pasta nova em `--saida` a cada execução.
+
+A revisão da H43 [confere os formulários da CVM](lab_intraday/documentos_fca.py), [verifica os códigos e classes no COTAHIST](lab_intraday/b3_h43.py) e [procura séries sobrepostas](lab_intraday/duplicidade_h43.py). A análise de horários mantém o sinal e compara duas saídas, às 11h35 e após 30 minutos. Os arquivos de mercado, os formulários e os diários necessários para reproduzir as rodadas ficam fora do Git.
+
 ## Auditar a execução e a seleção
 
 O [auditor da fábrica](auditar_fabrica.py) preserva as rodadas originais. O primeiro comando roda exemplos sintéticos com pytest. O segundo confere os CSVs locais e calcula limites simultâneos. O terceiro também confere a origem M5 e reexecuta a grade nos mesmos preços. Cada comando que gera resultados usa uma pasta nova.
